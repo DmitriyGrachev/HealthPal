@@ -6,6 +6,7 @@ import com.fit.fitnessapp.api.WorkoutImportedEvent;
 import com.fit.fitnessapp.api.UserDateTransactionLock;
 import com.fit.fitnessapp.workout.application.port.out.WorkoutPersistencePort;
 import com.fit.fitnessapp.workout.application.port.out.WorkoutSourceStatePort;
+import com.fit.fitnessapp.workout.application.port.out.WorkoutJournalDayQuery;
 import com.fit.fitnessapp.workout.domain.CardioExercise;
 import com.fit.fitnessapp.workout.domain.Exercise;
 import com.fit.fitnessapp.workout.domain.Set;
@@ -41,17 +42,25 @@ public class WorkoutImportCommitService {
     private final WorkoutSourceStatePort sourceStatePort;
     private final ApplicationEventPublisher eventPublisher;
     private final UserDateTransactionLock userDateTransactionLock;
+    private final WorkoutJournalDayQuery journalDays;
 
     @Autowired
     public WorkoutImportCommitService(
             WorkoutPersistencePort persistencePort,
             WorkoutSourceStatePort sourceStatePort,
             ApplicationEventPublisher eventPublisher,
-            UserDateTransactionLock userDateTransactionLock) {
+            UserDateTransactionLock userDateTransactionLock,
+            WorkoutJournalDayQuery journalDays) {
         this.persistencePort = persistencePort;
         this.sourceStatePort = sourceStatePort;
         this.eventPublisher = eventPublisher;
         this.userDateTransactionLock = userDateTransactionLock;
+        this.journalDays = journalDays;
+    }
+
+    public WorkoutImportCommitService(WorkoutPersistencePort persistencePort, WorkoutSourceStatePort sourceStatePort,
+                                      ApplicationEventPublisher eventPublisher, UserDateTransactionLock locks) {
+        this(persistencePort, sourceStatePort, eventPublisher, locks, null);
     }
 
     /** Compatibility constructor for narrow legacy unit tests; production uses the source-state port. */
@@ -63,6 +72,11 @@ public class WorkoutImportCommitService {
 
     @Transactional
     public WorkoutImportCommitResult commit(WorkoutImportResult parsed, Long userId) {
+        return commit(parsed, userId, null);
+    }
+
+    @Transactional
+    public WorkoutImportCommitResult commit(WorkoutImportResult parsed, Long userId, java.util.UUID expectedEpoch) {
         List<LocalDate> affectedDates = new ArrayList<>();
         parsed.sessions().stream()
                 .map(WorkoutSession::date)
@@ -74,9 +88,11 @@ public class WorkoutImportCommitService {
             affectedDates.addAll(persistedDates);
         }
         for (LocalDate date : affectedDates.stream().distinct().sorted().toList()) {
-            if (userDateTransactionLock != null
-                    && userDateTransactionLock.lockAndReadLifecycleEpoch(userId, date).isEmpty()) {
-                return new WorkoutImportCommitResult(List.of());
+            if (userDateTransactionLock != null) {
+                var epoch = userDateTransactionLock.lockAndReadLifecycleEpoch(userId, date);
+                if (expectedEpoch != null && !epoch.filter(expectedEpoch::equals).isPresent())
+                    throw new com.fit.fitnessapp.workout.domain.WorkoutJournalFailure("NOT_FOUND");
+                if (epoch.isEmpty()) return new WorkoutImportCommitResult(List.of());
             }
         }
         WorkoutPersistenceResult persisted = persistencePort.saveAll(parsed.sessions(), userId);
@@ -93,7 +109,7 @@ public class WorkoutImportCommitService {
                 .collect(Collectors.toMap(WorkoutCanonicalDay::date, value -> value));
         List<DomainSourceState> states = new ArrayList<>();
         persisted.changedDates().stream().distinct().sorted().forEach(date -> {
-            WorkoutCanonicalDay canonicalDay = canonicalDays.get(date);
+            WorkoutCanonicalDay canonicalDay = journalDays == null ? canonicalDays.get(date) : journalDays.canonicalDay(userId, date);
             ChangeType changeType = canonicalDay == null || canonicalDay.present()
                     ? ChangeType.UPSERT
                     : ChangeType.DELETE;

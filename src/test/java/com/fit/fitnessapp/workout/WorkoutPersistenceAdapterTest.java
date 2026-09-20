@@ -204,11 +204,11 @@ class WorkoutPersistenceAdapterTest {
     }
 
     @Test
-    void reimportDeletesCardioMissingFromIncomingSessionDate() {
+    void partialImportPreservesCardioMissingFromIncomingFile() {
         LocalDateTime date = LocalDateTime.of(2026, 3, 20, 11, 34);
         WorkoutCardioJpaEntity staleCardio = cardioEntity(200L, 23937347L, 42L, date);
 
-        when(cardioRepository.findByUserIdAndDateIn(42L, List.of(date)))
+        org.mockito.Mockito.lenient().when(cardioRepository.findByUserIdAndDateIn(42L, List.of(date)))
                 .thenReturn(List.of(staleCardio));
 
         var result = adapter.saveAll(List.of(new WorkoutSession(
@@ -218,7 +218,7 @@ class WorkoutPersistenceAdapterTest {
                 List.of()
         )), 42L);
 
-        verify(cardioRepository).deleteAll(List.of(staleCardio));
+        verify(cardioRepository, never()).deleteAll(any());
         assertThat(result.changedDates()).contains(date.toLocalDate());
     }
 

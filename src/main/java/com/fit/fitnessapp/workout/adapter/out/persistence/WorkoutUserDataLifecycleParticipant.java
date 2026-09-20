@@ -21,9 +21,11 @@ public class WorkoutUserDataLifecycleParticipant implements UserDataLifecyclePar
         return "workout";
     }
 
+    @Override public int exportSchemaVersion() { return 2; }
+
     @Override
     public UserDataExportFragment exportData(Long userId) {
-        return new UserDataExportFragment(key(), Map.of(
+        var values = new java.util.LinkedHashMap<String, Object>(Map.of(
                 "workoutSessions", jdbc.queryForList(
                         "SELECT * FROM workout WHERE user_id = ?", userId),
                 "workoutExercises", jdbc.queryForList("""
@@ -51,6 +53,10 @@ public class WorkoutUserDataLifecycleParticipant implements UserDataLifecyclePar
                          WHERE user_id = ?
                          ORDER BY source_date
                         """, userId)));
+        values.put("journalEntries", jdbc.queryForList("SELECT id,entry_date,version,deleted,payload::text AS payload,created_at,updated_at FROM workout_journal_entry WHERE user_id=? ORDER BY entry_date,id", userId));
+        values.put("journalSelections", jdbc.queryForList("SELECT entry_key,version,counted,duplicate_of,updated_at FROM workout_journal_selection WHERE user_id=? ORDER BY entry_key", userId));
+        values.put("journalOperations", jdbc.queryForList("SELECT command_id,target_key,before_state::text AS before_state,receipt::text AS receipt,created_at FROM workout_journal_operation WHERE user_id=? ORDER BY created_at,command_id", userId));
+        return new UserDataExportFragment(key(), values);
     }
 
     @Override
@@ -76,6 +82,9 @@ public class WorkoutUserDataLifecycleParticipant implements UserDataLifecyclePar
     @Override
     public void deleteData(Long userId) {
         jdbc.queryForObject("SELECT id FROM users WHERE id = ? FOR UPDATE", Long.class, userId);
+        jdbc.update("DELETE FROM workout_journal_operation WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM workout_journal_selection WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM workout_journal_entry WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM workout_source_state WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM workout_cardio WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM workout WHERE user_id = ?", userId);

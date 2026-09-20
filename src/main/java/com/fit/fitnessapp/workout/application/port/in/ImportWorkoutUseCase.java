@@ -6,4 +6,5 @@ import java.io.InputStream;
 
 public interface ImportWorkoutUseCase {
     WorkoutImportResult importWorkouts(InputStream fileStream, String format, Long userId);
+    WorkoutImportResult importWorkouts(InputStream fileStream, String format, Long userId, java.util.UUID lifecycleEpoch);
 }

@@ -35,6 +35,7 @@ class WorkoutAtomicPublicationIntegrationTest extends AbstractPostgresIntegratio
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired private com.fit.fitnessapp.workout.application.port.out.WorkoutJournalDayQuery journalDays;
 
     private final List<Long> users = new ArrayList<>();
 
@@ -105,13 +106,13 @@ class WorkoutAtomicPublicationIntegrationTest extends AbstractPostgresIntegratio
         WorkoutSession original = session(1001L, date, 60.0);
         WorkoutSession retained = session(1002L, date, 70.0);
         WorkoutSession updated = session(1001L, date, 65.0);
-
         commitService.commit(WorkoutImportResult.from(List.of(original, retained), List.of()), partialUser);
         commitService.commit(WorkoutImportResult.from(List.of(updated), List.of()), partialUser);
         commitService.commit(WorkoutImportResult.from(List.of(updated, retained), List.of()), completeUser);
 
         assertThat(canonicalRows(partialUser)).containsExactlyInAnyOrderElementsOf(canonicalRows(completeUser));
         assertThat(sourceHash(partialUser, date)).isEqualTo(sourceHash(completeUser, date));
+        assertThat(sourceHash(partialUser, date)).isEqualTo(journalDays.canonicalDay(partialUser, date).contentHash());
     }
 
     @Test

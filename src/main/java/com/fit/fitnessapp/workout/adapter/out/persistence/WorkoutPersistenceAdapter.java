@@ -199,11 +199,6 @@ public class WorkoutPersistenceAdapter implements WorkoutPersistencePort {
             return List.of();
         }
 
-        List<LocalDateTime> importedDates = sessions.stream()
-                .map(WorkoutSession::date)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
         List<WorkoutCardioImport> cardioImports = sessions.stream()
                 .flatMap(session -> session.cardioExercises().stream()
                         .map(cardio -> new WorkoutCardioImport(session.date(), cardio)))
@@ -213,7 +208,6 @@ public class WorkoutPersistenceAdapter implements WorkoutPersistencePort {
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        java.util.Set<Long> incomingJefitIdSet = java.util.Set.copyOf(incomingJefitIds);
 
         Map<Long, WorkoutCardioJpaEntity> existingCardio = incomingJefitIds.isEmpty()
                 ? Map.of()
@@ -224,21 +218,7 @@ public class WorkoutPersistenceAdapter implements WorkoutPersistencePort {
 
         List<WorkoutCardioJpaEntity> toSave = new ArrayList<>();
         List<LocalDate> changedDates = new ArrayList<>();
-        List<WorkoutCardioJpaEntity> staleCardio = importedDates.isEmpty()
-                ? List.of()
-                : cardioJpaRepository
-                        .findByUserIdAndDateIn(userId, importedDates)
-                        .stream()
-                        .filter(existing -> !incomingJefitIdSet.contains(existing.getJefitId()))
-                        .toList();
-        if (!staleCardio.isEmpty()) {
-            cardioJpaRepository.deleteAll(staleCardio);
-            staleCardio.stream()
-                    .map(WorkoutCardioJpaEntity::getDate)
-                    .filter(Objects::nonNull)
-                    .map(LocalDateTime::toLocalDate)
-                    .forEach(changedDates::add);
-        }
+        // A CSV may contain only part of a day. Absence is not a deletion command.
 
         for (WorkoutCardioImport imported : cardioImports) {
             CardioExercise domainCardio = imported.cardio();

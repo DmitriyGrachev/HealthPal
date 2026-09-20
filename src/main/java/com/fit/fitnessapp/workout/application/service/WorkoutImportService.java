@@ -35,6 +35,11 @@ public class WorkoutImportService implements ImportWorkoutUseCase {
 
     @Override
     public WorkoutImportResult importWorkouts(InputStream fileStream, String format, Long userId) {
+        return importWorkouts(fileStream, format, userId, null);
+    }
+
+    @Override
+    public WorkoutImportResult importWorkouts(InputStream fileStream, String format, Long userId, java.util.UUID lifecycleEpoch) {
 
         WorkoutParserPort parser = parsers.stream()
                 .filter(p -> p.supports(format))
@@ -43,7 +48,8 @@ public class WorkoutImportService implements ImportWorkoutUseCase {
 
         WorkoutImportResult result = parser.parse(fileStream);
 
-        WorkoutImportCommitResult commitResult = commitService.commit(result, userId);
+        WorkoutImportCommitResult commitResult = lifecycleEpoch == null ? commitService.commit(result, userId)
+                : commitService.commit(result, userId, lifecycleEpoch);
         return result.withChangedCount(commitResult.changedCount());
     }
 }
