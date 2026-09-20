@@ -19,7 +19,9 @@ class UserTimeApiServiceTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-07-01T23:30:00Z"), ZoneOffset.UTC);
-    private final UserTimeApiAdapter service = new UserTimeApiAdapter(userRepository, clock);
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+    private final UserTimeApiAdapter service = new UserTimeApiAdapter(userRepository, clock, jdbc,
+            new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(com.fit.fitnessapp.auth.application.port.out.LocalInstallationPort.class));
 
     @Test
     void resolvesCurrentDateInUsersTimezone() {
@@ -32,16 +34,12 @@ class UserTimeApiServiceTest {
 
     @Test
     void updatesOnlyWithValidIanaTimezone() {
-        User user = new User();
-        when(userRepository.findById(42L)).thenReturn(Optional.of(user));
-
+        when(jdbc.queryForList("SELECT time_zone FROM users WHERE id = ? FOR UPDATE", String.class, 42L))
+                .thenReturn(java.util.List.of("UTC"));
         service.setTimeZone(42L, "America/New_York");
-
-        assertThat(user.getTimeZone()).isEqualTo("America/New_York");
-        verify(userRepository).findById(42L);
-        verify(userRepository).save(user);
+        verify(jdbc).update("UPDATE users SET time_zone = ? WHERE id = ?", "America/New_York", 42L);
         assertThatThrownBy(() -> service.setTimeZone(42L, "not/a-zone"))
                 .isInstanceOf(IllegalArgumentException.class);
-        verifyNoMoreInteractions(userRepository);
+        verifyNoInteractions(userRepository);
     }
 }

@@ -43,9 +43,9 @@ public class TokenFilter extends OncePerRequestFilter {
             }
 
             if (jwt != null) {
-                String username = jwtCore.getNameFromJwt(jwt);
-                if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                    UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                var identity = jwtCore.getIdentityFromJwt(jwt);
+                if (SecurityContextHolder.getContext().getAuthentication() == null) {
+                    UserDetails userDetails = userDetailsService.loadPrincipalByIdentity(identity.userId(), identity.lifecycleEpoch());
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                             userDetails, null, userDetails.getAuthorities());
                     SecurityContextHolder.getContext().setAuthentication(auth);
@@ -55,8 +55,8 @@ public class TokenFilter extends OncePerRequestFilter {
             log.warn("Expired token: {}", e.getMessage());
             errorResponseWriter.write(request, response, HttpStatus.UNAUTHORIZED, ErrorCode.TOKEN_EXPIRED, "Token expired");
             return;
-        } catch (JwtException | IllegalArgumentException e) {
-            log.warn("Invalid token: {}", e.getMessage());
+        } catch (JwtException | IllegalArgumentException | org.springframework.security.core.AuthenticationException e) {
+            log.debug("Invalid token rejected");
             errorResponseWriter.write(request, response, HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_TOKEN, "Invalid token");
             return;
         }

@@ -182,8 +182,8 @@ class SecurityProtectedEndpointsWebTest {
     }
 
     private void stubUser(String username, String... roles) {
-        when(userDetailsService.loadUserByUsername(username))
-                .thenReturn(User.withUsername(username).password("n/a").roles(roles).build());
+        when(userDetailsService.loadPrincipalByIdentity(TestIdentities.id(username), TestIdentities.EPOCH))
+                .thenReturn(TestIdentities.principal(username, roles));
     }
 
     private String bearerTokenFor(String subject) {
@@ -193,7 +193,8 @@ class SecurityProtectedEndpointsWebTest {
     private String tokenFor(String subject, long expiresInMillis) {
         Date now = new Date();
         return Jwts.builder()
-                .subject(subject)
+                .subject(Long.toString(TestIdentities.id(subject)))
+                .claim("epoch", TestIdentities.EPOCH.toString())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expiresInMillis))
                 .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")))

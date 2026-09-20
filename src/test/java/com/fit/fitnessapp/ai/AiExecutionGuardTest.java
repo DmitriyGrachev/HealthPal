@@ -17,6 +17,19 @@ import static org.mockito.Mockito.verify;
 
 class AiExecutionGuardTest {
 
+    @Test void timedOutProviderKeepsItsPermitUntilItActuallyStops() throws Exception {
+        var guard=new AiExecutionGuard(properties(Duration.ofMillis(100),1),budgetService);
+        var release=new CountDownLatch(1);
+        try {
+            assertThatThrownBy(()->guard.execute(42L,"first",1,()->{
+                while(release.getCount()>0)try{release.await();}catch(InterruptedException ignored){}
+                return "late";
+            })).isInstanceOf(AiTimeoutException.class);
+            assertThatThrownBy(()->guard.execute(42L,"second",1,()->"unexpected"))
+                    .isInstanceOf(AiBulkheadFullException.class);
+        } finally {release.countDown();guard.close();}
+    }
+
     private final AiBudgetService budgetService = mock(AiBudgetService.class);
 
     @Test

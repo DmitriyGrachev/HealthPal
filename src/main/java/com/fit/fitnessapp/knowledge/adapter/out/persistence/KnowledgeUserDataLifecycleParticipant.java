@@ -22,19 +22,21 @@ public class KnowledgeUserDataLifecycleParticipant implements UserDataLifecycleP
 
     @Override
     public int exportSchemaVersion() {
-        return 5;
+        return 6;
     }
 
     @Override
     public UserDataExportFragment exportData(Long userId) {
-        return new UserDataExportFragment(key(), Map.of(
+        var data = new java.util.LinkedHashMap<String, Object>(Map.of(
                 "knowledgeClaims", jdbc.queryForList("""
                         SELECT id, subject, subject_normalized, predicate, predicate_normalized,
                                value::text AS value, value_type, unit, origin, verification,
                                temporal_status, confidence_basis, confidence_score, source_type,
                                source_id, source_version, observed_at, valid_from, valid_until,
                                content_hash, schema_version, supersedes_claim_id, aggregate_version,
-                               created_at, updated_at
+                               created_at, updated_at, personal_entry_id, personal_segment_id,
+                               personal_from_date, personal_until_date, personal_time_zone,
+                               personal_until_time_zone, personal_origin, personal_note_id
                           FROM knowledge_claims WHERE user_id = ? ORDER BY id
                         """, userId),
                 "claimEvidence", jdbc.queryForList("""
@@ -73,11 +75,21 @@ public class KnowledgeUserDataLifecycleParticipant implements UserDataLifecycleP
                         SELECT id, deleted_claim_id, deleted_at, schema_version
                           FROM knowledge_deletion_receipts WHERE owner_id = ? ORDER BY id
                         """, userId)));
+        data.put("personalEntries", jdbc.queryForList("SELECT * FROM knowledge_personal_entries WHERE user_id=? ORDER BY id", userId));
+        data.put("personalOperations", jdbc.queryForList("SELECT * FROM knowledge_personal_entry_operations WHERE user_id=? ORDER BY committed_at,command_id", userId));
+        data.put("personalDeletions", jdbc.queryForList("SELECT * FROM knowledge_personal_deletions WHERE user_id=? ORDER BY deleted_at,command_id", userId));
+        return new UserDataExportFragment(key(), data);
     }
 
     @Override
     public List<DataRetentionDisclosure> retentionDisclosure() {
         return List.of(
+                disclosure("knowledge_personal_entries", DataRetentionDisclosure.StorageClass.LOCAL_CANONICAL,
+                        DataRetentionDisclosure.DeletionScope.LOCAL_PRIMARY_AND_DERIVED),
+                disclosure("knowledge_personal_entry_operations", DataRetentionDisclosure.StorageClass.LOCAL_OPERATIONAL,
+                        DataRetentionDisclosure.DeletionScope.LOCAL_OPERATIONAL),
+                disclosure("knowledge_personal_deletions", DataRetentionDisclosure.StorageClass.LOCAL_OPERATIONAL,
+                        DataRetentionDisclosure.DeletionScope.LOCAL_OPERATIONAL),
                 disclosure(
                         "knowledge_claims",
                         DataRetentionDisclosure.StorageClass.LOCAL_CANONICAL,
@@ -118,6 +130,8 @@ public class KnowledgeUserDataLifecycleParticipant implements UserDataLifecycleP
 
     @Override
     public void deleteData(Long userId) {
+        jdbc.update("DELETE FROM knowledge_personal_entry_operations WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM knowledge_personal_deletions WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM knowledge_conflict_command_receipts WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM knowledge_claim_drift WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM memory_projection_generations WHERE user_id = ?", userId);
@@ -126,6 +140,7 @@ public class KnowledgeUserDataLifecycleParticipant implements UserDataLifecycleP
         jdbc.update("DELETE FROM knowledge_claim_conflicts WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM knowledge_claim_evidence WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM knowledge_claims WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM knowledge_personal_entries WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM knowledge_deletion_receipts WHERE owner_id = ?", userId);
     }
 

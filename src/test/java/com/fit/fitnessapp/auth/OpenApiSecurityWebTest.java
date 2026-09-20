@@ -65,8 +65,8 @@ class OpenApiSecurityWebTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.status").value(401));
 
-        when(userDetailsService.loadUserByUsername("user"))
-                .thenReturn(User.withUsername("user").password("n/a").roles("USER").build());
+        when(userDetailsService.loadPrincipalByIdentity(TestIdentities.id("user"), TestIdentities.EPOCH))
+                .thenReturn(TestIdentities.principal("user", "USER"));
 
         mockMvc.perform(get("/v3/api-docs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor("user")))
@@ -74,8 +74,8 @@ class OpenApiSecurityWebTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"))
                 .andExpect(jsonPath("$.status").value(403));
 
-        when(userDetailsService.loadUserByUsername("admin"))
-                .thenReturn(User.withUsername("admin").password("n/a").roles("ADMIN").build());
+        when(userDetailsService.loadPrincipalByIdentity(TestIdentities.id("admin"), TestIdentities.EPOCH))
+                .thenReturn(TestIdentities.principal("admin", "ADMIN"));
 
         mockMvc.perform(get("/v3/api-docs")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenFor("admin")))
@@ -87,7 +87,8 @@ class OpenApiSecurityWebTest {
     private String tokenFor(String subject) {
         Date now = new Date();
         return Jwts.builder()
-                .subject(subject)
+                .subject(Long.toString(TestIdentities.id(subject)))
+                .claim("epoch", TestIdentities.EPOCH.toString())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + 3_600_000))
                 .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")))

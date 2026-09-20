@@ -22,7 +22,7 @@ public class ExperimentUserDataLifecycleParticipant implements UserDataLifecycle
 
     @Override
     public UserDataExportFragment exportData(Long userId) {
-        return new UserDataExportFragment(key(), Map.of(
+        var data = new java.util.LinkedHashMap<String,Object>(Map.of(
                 "investigations", jdbc.queryForList("""
                         SELECT id, title, problem_statement, status,
                                aggregate_version, created_at, updated_at
@@ -78,19 +78,47 @@ public class ExperimentUserDataLifecycleParticipant implements UserDataLifecycle
                           FROM experiment_evidence_refs WHERE user_id = ? ORDER BY id
                         """, userId),
                 "commandReceipts", jdbc.queryForList("""
-                        SELECT id, aggregate_type, aggregate_id, idempotency_key, result_version, created_at
+                        SELECT id, aggregate_type, aggregate_id, idempotency_key, result_version, created_at,
+                               personal_action, previous_goal_id, previous_version, compensates_command_id
                           FROM experiment_command_receipts WHERE user_id = ? ORDER BY id
                         """, userId)));
+        data.put("primaryGoalPeriods", jdbc.queryForList("SELECT * FROM goal_primary_periods WHERE user_id=? ORDER BY id", userId));
+        data.put("questionDecisions",jdbc.queryForList("SELECT * FROM investigation_decisions WHERE user_id=? ORDER BY investigation_id,version",userId));
+        data.put("questionReviews",jdbc.queryForList("SELECT * FROM investigation_reviews WHERE user_id=? ORDER BY investigation_id,created_at,id",userId));
+        data.put("questionContextLinks",jdbc.queryForList("SELECT * FROM investigation_context_links WHERE user_id=? ORDER BY created_at,id",userId));
+        data.put("questionConversations",jdbc.queryForList("SELECT * FROM investigation_conversations WHERE user_id=? ORDER BY created_at,investigation_id",userId));
+        data.put("questionCommandResults",jdbc.queryForList("SELECT aggregate_type,idempotency_key,result_metadata FROM experiment_command_receipts WHERE user_id=? AND result_metadata IS NOT NULL ORDER BY id",userId));
+        return new UserDataExportFragment(key(), data);
     }
 
     @Override
     public int exportSchemaVersion() {
-        return 2;
+        return 5;
     }
 
     @Override
     public List<DataRetentionDisclosure> retentionDisclosure() {
         return List.of(
+                new DataRetentionDisclosure("investigation_reviews", DataRetentionDisclosure.StorageClass.LOCAL_CANONICAL,
+                        DataRetentionDisclosure.RetentionClass.ACCOUNT_LIFETIME, null, List.of(),
+                        DataRetentionDisclosure.DeletionScope.LOCAL_PRIMARY_AND_DERIVED,
+                        DataRetentionDisclosure.BackupLimitation.SUBJECT_TO_BACKUP_RETENTION),
+                new DataRetentionDisclosure("investigation_decisions", DataRetentionDisclosure.StorageClass.LOCAL_CANONICAL,
+                        DataRetentionDisclosure.RetentionClass.ACCOUNT_LIFETIME, null, List.of(),
+                        DataRetentionDisclosure.DeletionScope.LOCAL_PRIMARY_AND_DERIVED,
+                        DataRetentionDisclosure.BackupLimitation.SUBJECT_TO_BACKUP_RETENTION),
+                new DataRetentionDisclosure("investigation_context_links", DataRetentionDisclosure.StorageClass.LOCAL_CANONICAL,
+                        DataRetentionDisclosure.RetentionClass.ACCOUNT_LIFETIME, null, List.of(),
+                        DataRetentionDisclosure.DeletionScope.LOCAL_PRIMARY_AND_DERIVED,
+                        DataRetentionDisclosure.BackupLimitation.SUBJECT_TO_BACKUP_RETENTION),
+                new DataRetentionDisclosure("investigation_conversations", DataRetentionDisclosure.StorageClass.LOCAL_CANONICAL,
+                        DataRetentionDisclosure.RetentionClass.ACCOUNT_LIFETIME, null, List.of(),
+                        DataRetentionDisclosure.DeletionScope.LOCAL_PRIMARY_AND_DERIVED,
+                        DataRetentionDisclosure.BackupLimitation.SUBJECT_TO_BACKUP_RETENTION),
+                new DataRetentionDisclosure("goal_primary_periods", DataRetentionDisclosure.StorageClass.LOCAL_CANONICAL,
+                        DataRetentionDisclosure.RetentionClass.ACCOUNT_LIFETIME, null, List.of(),
+                        DataRetentionDisclosure.DeletionScope.LOCAL_PRIMARY_AND_DERIVED,
+                        DataRetentionDisclosure.BackupLimitation.SUBJECT_TO_BACKUP_RETENTION),
                 new DataRetentionDisclosure("investigations", DataRetentionDisclosure.StorageClass.LOCAL_CANONICAL,
                         DataRetentionDisclosure.RetentionClass.ACCOUNT_LIFETIME, null, List.of(),
                         DataRetentionDisclosure.DeletionScope.LOCAL_PRIMARY_AND_DERIVED,
@@ -135,6 +163,10 @@ public class ExperimentUserDataLifecycleParticipant implements UserDataLifecycle
 
     @Override
     public void deleteData(Long userId) {
+        jdbc.update("DELETE FROM investigation_reviews WHERE user_id=?",userId);
+        jdbc.update("DELETE FROM investigation_context_links WHERE user_id=?",userId);
+        jdbc.update("DELETE FROM investigation_conversations WHERE user_id=?",userId);
+        jdbc.update("DELETE FROM investigation_decisions WHERE user_id=?",userId);
         jdbc.update("DELETE FROM experiment_command_receipts WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM experiment_decisions WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM experiment_evaluations WHERE user_id = ?", userId);

@@ -28,6 +28,22 @@ public class UserAuthenticationAdapter implements UserAuthenticationPort {
     }
 
     @Override
+    public com.fit.fitnessapp.auth.domain.AuthenticatedUserPrincipal loadPrincipalByIdentity(Long userId, java.util.UUID epoch) {
+        var user = userRepository.findById(userId)
+                .filter(candidate -> candidate.getLifecycleEpoch().equals(epoch))
+                .orElseThrow(() -> new UsernameNotFoundException("User identity is no longer valid"));
+        return new com.fit.fitnessapp.auth.domain.AuthenticatedUserPrincipal(user.getId(), user.getLifecycleEpoch(),
+                user.getUsername(), java.util.List.copyOf(user.getAuthorities()));
+    }
+
+    @Override
+    public CurrentUserView findCurrentUserByIdentity(Long userId, java.util.UUID epoch) {
+        return userRepository.findById(userId).filter(user -> user.getLifecycleEpoch().equals(epoch))
+                .map(user -> new CurrentUserView(user.getId(), user.getEmail()))
+                .orElseThrow(() -> new UsernameNotFoundException("User identity is no longer valid"));
+    }
+
+    @Override
     public void requireUserExists(Long userId) {
         if (!userRepository.existsById(userId)) {
             throw new UsernameNotFoundException("User not found: " + userId);

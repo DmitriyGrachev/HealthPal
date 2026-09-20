@@ -34,34 +34,29 @@ public class JwtCore {
         return Keys.hmacShaKeyFor(Decoders.BASE64.decode(securityProperties.secret()));
     }
 
-    public String generateToken(UserDetails userDetails) {
+    public String generateToken(com.fit.fitnessapp.auth.domain.AuthenticatedUserPrincipal userDetails) {
         Instant issuedAt = clock.instant();
         return Jwts.builder()
-                .subject(userDetails.getUsername())
+                .subject(userDetails.userId().toString())
+                .claim("epoch", userDetails.lifecycleEpoch().toString())
                 .issuedAt(Date.from(issuedAt))
                 .expiration(Date.from(issuedAt.plus(securityProperties.jwtExpiration())))
                 .signWith(getSigningKey())
                 .compact();
     }
 
-    public String getNameFromJwt(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+    public record TokenIdentity(Long userId, java.util.UUID lifecycleEpoch) {}
+
+    public TokenIdentity getIdentityFromJwt(String token) {
+        var claims = Jwts.parser().verifyWith(getSigningKey())
+                .clock(() -> Date.from(clock.instant())).build().parseSignedClaims(token).getPayload();
+        Long userId = Long.valueOf(claims.getSubject());
+        if (userId <= 0 || claims.getExpiration() == null || claims.get("epoch", String.class) == null) throw new IllegalArgumentException("Invalid token identity");
+        return new TokenIdentity(userId, java.util.UUID.fromString(claims.get("epoch", String.class)));
     }
 
     public boolean validateToken(String token) {
-        try {
-            Jwts.parser()
-                    .verifyWith(getSigningKey())
-                    .build()
-                    .parseSignedClaims(token);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
+        try { getIdentityFromJwt(token); return true; }
+        catch (RuntimeException exception) { return false; }
     }
 }

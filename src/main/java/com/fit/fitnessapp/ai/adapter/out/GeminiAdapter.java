@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 @Component("geminiPort")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.ai.enabled", havingValue = "true", matchIfMissing = true)
 public class GeminiAdapter implements AiModelPort {
 
     private static final Logger log = LoggerFactory.getLogger(GeminiAdapter.class);

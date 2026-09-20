@@ -80,6 +80,10 @@ public final class Goal {
     }
 
     public void transitionTo(GoalStatus target, long expectedVersion) {
+        transitionTo(target, expectedVersion, Instant.now(Clock.systemUTC()));
+    }
+
+    public void transitionTo(GoalStatus target, long expectedVersion, Instant when) {
         if (expectedVersion != aggregateVersion) {
             throw new AggregateVersionConflictException();
         }
@@ -92,9 +96,9 @@ public final class Goal {
         status = target;
         aggregateVersion++;
         if (target == GoalStatus.ACHIEVED || target == GoalStatus.ABANDONED || target == GoalStatus.SUPERSEDED) {
-            completedAt = Instant.now(Clock.systemUTC());
+            completedAt = when;
         }
-        updatedAt = Instant.now(Clock.systemUTC());
+        updatedAt = when;
     }
 
     public Long id() { return id; }

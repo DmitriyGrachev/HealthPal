@@ -12,6 +12,10 @@ public class UserDetailsService implements org.springframework.security.core.use
 
     private final UserAuthenticationPort userAuthenticationPort;
 
+    public com.fit.fitnessapp.auth.domain.AuthenticatedUserPrincipal loadPrincipalByIdentity(Long userId, java.util.UUID epoch) {
+        return userAuthenticationPort.loadPrincipalByIdentity(userId, epoch);
+    }
+
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         return userAuthenticationPort.loadUserByUsername(username);

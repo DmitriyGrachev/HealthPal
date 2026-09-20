@@ -22,8 +22,21 @@ class InvestigationTest {
         investigation.transitionTo(InvestigationStatus.RESOLVED);
         assertThat(investigation.status()).isEqualTo(InvestigationStatus.RESOLVED);
         assertThat(investigation.aggregateVersion()).isEqualTo(4L);
-        assertThatThrownBy(() -> investigation.transitionTo(InvestigationStatus.OPEN))
-                .isInstanceOf(InvalidTransitionException.class);
+        investigation.transitionTo(InvestigationStatus.OPEN);
+        assertThat(investigation.status()).isEqualTo(InvestigationStatus.OPEN);
+        assertThat(investigation.aggregateVersion()).isEqualTo(5L);
+    }
+    @Test void personalQuestionCanBeEditedResolvedAndReopenedWithoutExperiment() {
+        var clock=java.time.Clock.fixed(Instant.parse("2026-09-19T12:00:00Z"),java.time.ZoneOffset.UTC);
+        var question=Investigation.create(42L,"Время тренировок","Когда мне удобнее?",clock);
+        question.edit("Вечерние тренировки","Мешают ли они режиму?",0,clock);
+        assertThat(question.title()).isEqualTo("Вечерние тренировки");assertThat(question.aggregateVersion()).isEqualTo(1);
+        assertThatThrownBy(()->question.edit("Старая вкладка","Не должно записаться",0,clock)).isInstanceOf(AggregateVersionConflictException.class);
+        assertThat(question.title()).isEqualTo("Вечерние тренировки");
+        question.transitionTo(InvestigationStatus.RESOLVED,1,clock);question.transitionTo(InvestigationStatus.OPEN,2,clock);
+        assertThat(question.aggregateVersion()).isEqualTo(3);assertThat(question.updatedAt()).isEqualTo(clock.instant());
+        question.transitionTo(InvestigationStatus.ARCHIVED,3,clock);
+        assertThatThrownBy(()->question.edit("Архив","Изменение",4,clock)).isInstanceOf(InvalidTransitionException.class);
     }
 
     @Test
@@ -59,6 +72,8 @@ class InvestigationTest {
         return Stream.of(
                 edge(InvestigationStatus.OPEN, InvestigationStatus.COLLECTING_BASELINE),
                 edge(InvestigationStatus.OPEN, InvestigationStatus.ARCHIVED),
+                edge(InvestigationStatus.OPEN, InvestigationStatus.RESOLVED),
+                edge(InvestigationStatus.RESOLVED, InvestigationStatus.OPEN),
                 edge(InvestigationStatus.COLLECTING_BASELINE, InvestigationStatus.READY_FOR_EXPERIMENT),
                 edge(InvestigationStatus.COLLECTING_BASELINE, InvestigationStatus.ARCHIVED),
                 edge(InvestigationStatus.READY_FOR_EXPERIMENT, InvestigationStatus.EXPERIMENTING),
@@ -72,6 +87,8 @@ class InvestigationTest {
         Set<String> legal = Set.of(
                 key(InvestigationStatus.OPEN, InvestigationStatus.COLLECTING_BASELINE),
                 key(InvestigationStatus.OPEN, InvestigationStatus.ARCHIVED),
+                key(InvestigationStatus.OPEN, InvestigationStatus.RESOLVED),
+                key(InvestigationStatus.RESOLVED, InvestigationStatus.OPEN),
                 key(InvestigationStatus.COLLECTING_BASELINE, InvestigationStatus.READY_FOR_EXPERIMENT),
                 key(InvestigationStatus.COLLECTING_BASELINE, InvestigationStatus.ARCHIVED),
                 key(InvestigationStatus.READY_FOR_EXPERIMENT, InvestigationStatus.EXPERIMENTING),

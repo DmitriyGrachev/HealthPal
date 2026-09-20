@@ -17,14 +17,19 @@ public class CurrentUserService implements CurrentUserApi {
     private CurrentUserView getCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
-        if (authentication != null && authentication.isAuthenticated()) {
-            String username = authentication.getName();
-            if (username != null && !username.isBlank() && !"anonymousUser".equals(username)) {
-                return userAuthenticationPort.findCurrentUserByUsername(username);
-            }
+        if (authentication != null && authentication.isAuthenticated()
+                && authentication.getPrincipal() instanceof com.fit.fitnessapp.auth.domain.AuthenticatedUserPrincipal principal) {
+            return userAuthenticationPort.findCurrentUserByIdentity(principal.userId(), principal.lifecycleEpoch());
         }
 
         throw new IllegalStateException("User is not authenticated");
+    }
+
+    @Override
+    public CurrentUserApi.Identity getCurrentIdentity() {
+        var user=getCurrentUser();
+        var principal=(com.fit.fitnessapp.auth.domain.AuthenticatedUserPrincipal)SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        return new CurrentUserApi.Identity(user.id(),principal.lifecycleEpoch());
     }
 
     @Override

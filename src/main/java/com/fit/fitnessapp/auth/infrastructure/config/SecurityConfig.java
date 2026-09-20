@@ -35,13 +35,19 @@ import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 public class SecurityConfig {
 
     private final TokenFilter tokenFilter;
+    private final org.springframework.core.env.Environment environment;
+    private final org.springframework.beans.factory.ObjectProvider<com.fit.fitnessapp.auth.application.service.LocalOwnerBootstrapService> localOwners;
+    private final com.fit.fitnessapp.auth.application.service.UserDetailsService users;
     private final SecurityProperties securityProperties;
     private final ApiErrorResponseWriter errorResponseWriter;
 
     @Bean
+    @org.springframework.core.annotation.Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        boolean local = environment.matchesProfiles("local");
         http
                 .csrf(AbstractHttpConfigurer::disable)
+                .requestCache(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(exceptions -> exceptions
@@ -60,6 +66,8 @@ public class SecurityConfig {
                                         ErrorCode.FORBIDDEN,
                                         "Access denied")))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/", "/app/**", "/error").permitAll()
+                        .requestMatchers("/auth/register").access((authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(!local))
                         // All-user report generation is an operational batch action.
                         .requestMatchers(HttpMethod.GET, "/api/v1/week", "/api/v1/month").hasRole("ADMIN")
                         // File import API is limited to VIP users because it can mutate workout data in bulk.
@@ -83,12 +91,30 @@ public class SecurityConfig {
                 .addFilterBefore(authRateLimitFilter(), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(tokenFilter, UsernamePasswordAuthenticationFilter.class);
 
+        if (local) {
+            http.addFilterBefore(new com.fit.fitnessapp.auth.infrastructure.utils.LocalOwnerIdentityFilter(
+                    localOwners.getObject(), users, errorResponseWriter), org.springframework.security.web.access.intercept.AuthorizationFilter.class);
+        }
         return http.build();
     }
 
     @Bean
     public AuthRateLimitFilter authRateLimitFilter() {
         return new AuthRateLimitFilter(securityProperties, errorResponseWriter);
+    }
+
+    @Bean
+    public org.springframework.boot.web.servlet.FilterRegistrationBean<TokenFilter> tokenFilterRegistration() {
+        var registration = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(tokenFilter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public org.springframework.boot.web.servlet.FilterRegistrationBean<AuthRateLimitFilter> authRateLimitRegistration(AuthRateLimitFilter filter) {
+        var registration = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean

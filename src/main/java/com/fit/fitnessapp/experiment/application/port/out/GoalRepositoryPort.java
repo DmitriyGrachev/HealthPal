@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface GoalRepositoryPort {
+    void lockOwner(Long userId);
     Goal insert(Goal goal);
     List<Goal> findAllGoalsByUserId(Long userId);
     Optional<Goal> findGoalByUserIdAndId(Long userId, Long id);

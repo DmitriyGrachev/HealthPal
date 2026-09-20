@@ -3,7 +3,6 @@ package com.fit.fitnessapp.analytics.application;
 import com.fit.fitnessapp.auth.UserApi;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -32,7 +31,6 @@ public class WeeklyReportOrchestrator {
     }
 
     // Every Monday at 09:00.
-    @Scheduled(cron = "0 0 9 * * MON")
     public void generateWeeklyReports() {
         log.info("Weekly report generation started");
 

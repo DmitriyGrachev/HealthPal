@@ -7,17 +7,17 @@ import java.util.Map;
 
 public final class Investigation {
     private static final Map<InvestigationStatus, EnumSet<InvestigationStatus>> TRANSITIONS = Map.of(
-            InvestigationStatus.OPEN, EnumSet.of(InvestigationStatus.COLLECTING_BASELINE, InvestigationStatus.ARCHIVED),
+            InvestigationStatus.OPEN, EnumSet.of(InvestigationStatus.COLLECTING_BASELINE, InvestigationStatus.RESOLVED, InvestigationStatus.ARCHIVED),
             InvestigationStatus.COLLECTING_BASELINE, EnumSet.of(InvestigationStatus.READY_FOR_EXPERIMENT, InvestigationStatus.ARCHIVED),
             InvestigationStatus.READY_FOR_EXPERIMENT, EnumSet.of(InvestigationStatus.EXPERIMENTING, InvestigationStatus.ARCHIVED),
             InvestigationStatus.EXPERIMENTING, EnumSet.of(InvestigationStatus.RESOLVED, InvestigationStatus.ARCHIVED),
-            InvestigationStatus.RESOLVED, EnumSet.of(InvestigationStatus.ARCHIVED),
+            InvestigationStatus.RESOLVED, EnumSet.of(InvestigationStatus.OPEN, InvestigationStatus.ARCHIVED),
             InvestigationStatus.ARCHIVED, EnumSet.noneOf(InvestigationStatus.class));
 
     private final Long id;
     private final Long userId;
-    private final String title;
-    private final String problemStatement;
+    private String title;
+    private String problemStatement;
     private InvestigationStatus status;
     private long aggregateVersion;
     private final Instant createdAt;
@@ -43,7 +43,10 @@ public final class Investigation {
     }
 
     public static Investigation create(Long userId, String title, String problemStatement) {
-        Instant now = Instant.now(Clock.systemUTC());
+        return create(userId,title,problemStatement,Clock.systemUTC());
+    }
+    public static Investigation create(Long userId,String title,String problemStatement,Clock clock) {
+        Instant now = clock.instant();
         return new Investigation(null, userId, title, problemStatement,
                 InvestigationStatus.OPEN, 0, now, now);
     }
@@ -53,6 +56,9 @@ public final class Investigation {
     }
 
     public void transitionTo(InvestigationStatus target, long expectedVersion) {
+        transitionTo(target,expectedVersion,Clock.systemUTC());
+    }
+    public void transitionTo(InvestigationStatus target,long expectedVersion,Clock clock) {
         if (expectedVersion != aggregateVersion) {
             throw new AggregateVersionConflictException();
         }
@@ -64,7 +70,13 @@ public final class Investigation {
         }
         status = target;
         aggregateVersion++;
-        updatedAt = Instant.now(Clock.systemUTC());
+        updatedAt = clock.instant();
+    }
+    public void edit(String title,String problemStatement,long expectedVersion,Clock clock) {
+        if(expectedVersion!=aggregateVersion)throw new AggregateVersionConflictException();
+        if(status==InvestigationStatus.ARCHIVED)throw new InvalidTransitionException("Archived question cannot be edited");
+        String nextTitle=required(title,"title",160),nextProblem=required(problemStatement,"problemStatement",4000);
+        this.title=nextTitle;this.problemStatement=nextProblem;aggregateVersion++;updatedAt=clock.instant();
     }
 
     public Long id() { return id; }

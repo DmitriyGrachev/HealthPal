@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @Configuration
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.memory.embeddings-enabled", havingValue = "true", matchIfMissing = true)
 public class MemoryConfig {
 
     @Bean

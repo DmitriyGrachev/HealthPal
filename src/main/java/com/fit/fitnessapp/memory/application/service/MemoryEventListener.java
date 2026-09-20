@@ -26,6 +26,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.memory.embeddings-enabled", havingValue = "true", matchIfMissing = true)
 public class MemoryEventListener {
 
     private final VectorStore vectorStore;

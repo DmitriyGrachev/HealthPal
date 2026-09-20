@@ -220,6 +220,52 @@ public class DurableJobService implements DurableJobUseCase {
     private boolean fencedResult(int updated) {
         if (updated == 0) {
             log.info("Durable job mutation rejected reasonCode={}", FENCE_REJECTED);
+        }
+        return updated > 0;
+    }
+
+    @Override @Transactional
+    public Optional<DurableJobClaim> claimNext(String owner, Duration lease, java.util.Set<String> allowedTypes) {
+        String normalized=validateClaimInput(owner,lease);
+        if(allowedTypes==null || allowedTypes.isEmpty())return Optional.empty();
+        var parameters=new java.util.HashMap<String,Object>();
+        parameters.put("types",allowedTypes);parameters.put("owner",normalized);parameters.put("lease",lease.toMillis());
+        return new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbcTemplate).query("""
+            WITH candidate AS (
+                SELECT id FROM durable_jobs WHERE status='PENDING' AND attempts<max_attempts
+                AND job_type IN (:types) AND (next_retry_at IS NULL OR next_retry_at<=NOW())
+                ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
+            UPDATE durable_jobs job SET status='RUNNING',attempts=job.attempts+1,lease_owner=:owner,
+                lease_expires_at=NOW()+(:lease * INTERVAL '1 millisecond'),claimed_at=NOW(),
+                lease_generation=job.lease_generation+1,next_retry_at=NULL,error_message=NULL,updated_at=NOW()
+            FROM candidate WHERE job.id=candidate.id RETURNING job.*
+            """,parameters,claimMapper).stream().findFirst();
+    }
+
+    @Override @Transactional
+    public int recoverExpiredJobs(java.util.Set<String> allowedTypes) {
+        if(allowedTypes==null || allowedTypes.isEmpty())return 0;
+        return new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbcTemplate).update("""
+            UPDATE durable_jobs SET status=CASE WHEN attempts>=max_attempts THEN 'FAILED' ELSE 'PENDING' END,
+                next_retry_at=CASE WHEN attempts>=max_attempts THEN NULL ELSE NOW() END,
+                error_message=CASE WHEN attempts>=max_attempts THEN 'CLAIM_TIMEOUT_MAX_ATTEMPTS' ELSE 'CLAIM_TIMEOUT_RETRYABLE' END,
+                lease_owner=NULL,lease_expires_at=NULL,claimed_at=NULL,updated_at=NOW()
+            WHERE status='RUNNING' AND lease_expires_at<=NOW() AND job_type IN (:types)
+            """,java.util.Map.of("types",allowedTypes));
+    }
+
+    @Override @Transactional
+    public boolean failJob(DurableJobClaim claim, JobFailure failure, boolean retryable) {
+        if(retryable)return failJob(claim,failure);
+        validateClaim(claim);
+        var safe=failure==null?JobFailure.of(JobFailure.UNKNOWN_FAILURE):failure;
+        int updated=jdbcTemplate.update("""
+            UPDATE durable_jobs SET status='FAILED',next_retry_at=NULL,error_message=?,
+                lease_owner=NULL,lease_expires_at=NULL,claimed_at=NULL,updated_at=NOW()
+            WHERE id=? AND status='RUNNING' AND lease_owner=? AND lease_generation=? AND lease_expires_at>clock_timestamp()
+            """,safe.persistedValue(),claim.jobId(),claim.leaseOwner(),claim.leaseGeneration());
+        if (updated == 0) {
+            log.info("Durable job mutation rejected reasonCode={}", FENCE_REJECTED);
             return false;
         }
         return true;

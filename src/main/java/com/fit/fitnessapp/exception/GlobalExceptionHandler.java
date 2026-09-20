@@ -75,6 +75,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, ErrorCode.BAD_REQUEST, "Malformed request", request);
     }
 
+    @ExceptionHandler(FeatureDisabledException.class)
+    public ResponseEntity<ApiError> featureDisabled(FeatureDisabledException exception, HttpServletRequest request) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, exception.code(), exception.getMessage(), request);
+    }
+
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ApiError> badCredentials(BadCredentialsException exception, HttpServletRequest request) {
         return error(HttpStatus.UNAUTHORIZED, ErrorCode.BAD_CREDENTIALS, "Wrong login or password", request);

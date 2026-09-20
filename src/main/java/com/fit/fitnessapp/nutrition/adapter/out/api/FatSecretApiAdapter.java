@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Set;
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "fatsecret.enabled", havingValue = "true", matchIfMissing = true)
 public class FatSecretApiAdapter implements FatSecretApiPort {
 
     private static final Logger log = LoggerFactory.getLogger(FatSecretApiAdapter.class);

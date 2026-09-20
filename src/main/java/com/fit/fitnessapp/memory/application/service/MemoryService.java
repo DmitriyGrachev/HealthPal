@@ -20,6 +20,7 @@ import java.util.UUID;
 
 @Slf4j
 @Service
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.memory.embeddings-enabled", havingValue = "true", matchIfMissing = true)
 public class MemoryService implements MemoryQueryUseCase {
 
     private final VectorStore vectorStore;

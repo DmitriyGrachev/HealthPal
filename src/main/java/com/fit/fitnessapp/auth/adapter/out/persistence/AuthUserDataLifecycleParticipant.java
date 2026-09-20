@@ -21,9 +21,16 @@ public class AuthUserDataLifecycleParticipant implements UserDataLifecyclePartic
         return "auth";
     }
 
+    @Override public int exportSchemaVersion() { return 2; }
+
     @Override
     public UserDataExportFragment exportData(Long userId) {
         return new UserDataExportFragment(key(), Map.of(
+                "settings", jdbc.queryForList("""
+                        SELECT u.time_zone, i.settings_version
+                          FROM users u LEFT JOIN local_installation i ON i.owner_user_id=u.id
+                         WHERE u.id=?
+                        """, userId),
                 "userNotes", jdbc.queryForList("""
                         SELECT id, type, content, related_date, created_at
                           FROM user_notes

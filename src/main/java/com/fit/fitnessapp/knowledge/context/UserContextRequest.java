@@ -8,6 +8,8 @@ public record UserContextRequest(Long userId, ContextPurpose purpose, LocalDate 
                                  LocalDate toInclusive, Long goalId, Long experimentId,
                                  int narrativeLimit, int narrativeTokenBudget) {
     public UserContextRequest {
+        if (purpose == ContextPurpose.PERSONAL_OVERVIEW || purpose == ContextPurpose.PERSONAL_CHAT)
+            throw new IllegalArgumentException("Use PersonalContextRequest for a personal timeline");
         if (userId == null || userId < 1 || purpose == null
                 || goalId != null && goalId < 1 || experimentId != null && experimentId < 1) {
             throw new IllegalArgumentException("context owner, purpose and identifiers are invalid");

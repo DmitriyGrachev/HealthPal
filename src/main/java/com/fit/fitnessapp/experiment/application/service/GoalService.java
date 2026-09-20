@@ -39,6 +39,7 @@ public class GoalService implements GoalCommandUseCase, GoalQueryUseCase {
     @Transactional
     public Goal create(Long userId, Goal goal, String idempotencyKey) {
         requireOwner(userId);
+        goals.lockOwner(userId);
         if (goal == null) {
             throw new IllegalArgumentException("goal must not be null");
         }
@@ -69,6 +70,7 @@ public class GoalService implements GoalCommandUseCase, GoalQueryUseCase {
     public Goal transition(Long userId, Long goalId, String command,
                            long expectedVersion, String idempotencyKey, String reason) {
         requireOwner(userId);
+        goals.lockOwner(userId);
         requireAggregateId(goalId);
         requireVersion(expectedVersion);
         String canonicalCommand = requireCommand(command);

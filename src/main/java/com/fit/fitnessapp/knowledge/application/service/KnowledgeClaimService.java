@@ -300,6 +300,7 @@ public class KnowledgeClaimService implements KnowledgeClaimCommandUseCase, Know
         if (source == null) {
             throw new IllegalArgumentException("source is required");
         }
+        requireGenericSource(source);
         requireCommand(expectedVersion, idempotencyKey);
         lockOwner(userId);
         String fingerprint = KnowledgeClaimCommandFingerprint.delete(userId, source, expectedVersion);
@@ -487,6 +488,7 @@ public class KnowledgeClaimService implements KnowledgeClaimCommandUseCase, Know
         if (claim == null || !userId.equals(claim.userId())) {
             throw new IllegalArgumentException("claim owner is server-derived");
         }
+        requireGenericSource(claim.source());
         if (claim.id() != null || claim.supersedesClaimId() != null
                 || claim.temporalStatus() != ClaimTemporalStatus.ACTIVE
                 || claim.aggregateVersion() != 0) {
@@ -516,8 +518,14 @@ public class KnowledgeClaimService implements KnowledgeClaimCommandUseCase, Know
     }
 
     private static void requireVersion(KnowledgeClaim current, long expectedVersion) {
+        requireGenericSource(current.source());
         if (current.aggregateVersion() != expectedVersion) {
             throw new KnowledgeClaimVersionConflictException();
         }
+    }
+
+    private static void requireGenericSource(ClaimSourceRef source) {
+        if ("USER_CONTEXT".equals(source.sourceType()))
+            throw new IllegalArgumentException("Personal claims require a personal context command");
     }
 }

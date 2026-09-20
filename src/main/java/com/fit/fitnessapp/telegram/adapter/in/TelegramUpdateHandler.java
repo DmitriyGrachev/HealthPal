@@ -18,6 +18,7 @@ import java.util.Optional;
 
 @Slf4j
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "telegram.bot.enabled", havingValue = "true", matchIfMissing = true)
 public class TelegramUpdateHandler implements LongPollingSingleThreadUpdateConsumer {
 
     private final CommandKernel kernel;

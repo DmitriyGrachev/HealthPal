@@ -14,11 +14,17 @@ public class UserTimeApiAdapter implements UserTimeApi {
 
     private final UserRepository userRepository;
     private final Clock clock;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final org.springframework.beans.factory.ObjectProvider<com.fit.fitnessapp.auth.application.port.out.LocalInstallationPort> installations;
     private final UserTimeService userTimeService = new UserTimeService();
 
-    public UserTimeApiAdapter(UserRepository userRepository, Clock clock) {
+    public UserTimeApiAdapter(UserRepository userRepository, Clock clock,
+            org.springframework.jdbc.core.JdbcTemplate jdbc,
+            org.springframework.beans.factory.ObjectProvider<com.fit.fitnessapp.auth.application.port.out.LocalInstallationPort> installations) {
         this.userRepository = userRepository;
         this.clock = clock;
+        this.jdbc = jdbc;
+        this.installations = installations;
     }
 
     @Override
@@ -32,15 +38,22 @@ public class UserTimeApiAdapter implements UserTimeApi {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void setTimeZone(Long userId, String ianaTimeZone) {
         if (ianaTimeZone == null || ianaTimeZone.isBlank()) {
             throw new IllegalArgumentException("IANA timezone must not be blank");
         }
         String normalized = ianaTimeZone.trim();
         userTimeService.resolveUserZoneIdStrict(normalized);
-        User user = findUser(userId);
-        user.setTimeZone(normalized);
-        userRepository.save(user);
+        if (normalized.length() > 64) throw new IllegalArgumentException("Timezone is too long");
+        var installation = installations.getIfAvailable();
+        if (installation != null) installation.lock();
+        var zones = jdbc.queryForList("SELECT time_zone FROM users WHERE id = ? FOR UPDATE", String.class, userId);
+        if (zones.isEmpty()) throw new IllegalArgumentException("User not found");
+        if (!normalized.equals(zones.getFirst())) {
+            jdbc.update("UPDATE users SET time_zone = ? WHERE id = ?", normalized, userId);
+            if (installation != null) installation.incrementSettingsVersion(userId);
+        }
     }
 
     private User findUser(Long userId) {

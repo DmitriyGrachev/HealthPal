@@ -64,6 +64,8 @@ public class UserContextAssembler implements UserContextQuery {
         List<ContextSlices.RejectedClaim> rejected = new ArrayList<>();
         for (var claim : allClaims) {
             var source = claim.source();
+            // Personal timelines have their own temporal selector; legacy requests cannot infer them via now/UTC.
+            if ("USER_CONTEXT".equals(source.sourceType())) continue;
             var known = progress.computeIfAbsent(Map.entry(source.sourceType(), source.sourceId()),
                     key -> sources.sourceProgress(request.userId(), key.getKey(), key.getValue()));
             if (known.deleted()) rejected.add(new ContextSlices.RejectedClaim(claim.id(), "SOURCE_DELETED"));
@@ -105,6 +107,7 @@ public class UserContextAssembler implements UserContextQuery {
         metrics.contextAssembled(request.purpose(), rejected.stream()
                 .anyMatch(c -> c.reason().equals("OPEN_CONFLICT") || c.reason().equals("DISPUTED")));
         return switch (request.purpose()) {
+            case PERSONAL_OVERVIEW, PERSONAL_CHAT -> throw new IllegalArgumentException("Use PersonalContextQuery");
             case EXPERIMENT_DRAFT -> new UserContext.ExperimentDraft(metadata, snapshot.goals(), snapshot.experiment(),
                     selection.constraints(), selection.facts(), observations, snapshot.evaluations(), narratives.items());
             case EXPERIMENT_EVALUATION -> new UserContext.ExperimentEvaluation(metadata, snapshot.experiment(),

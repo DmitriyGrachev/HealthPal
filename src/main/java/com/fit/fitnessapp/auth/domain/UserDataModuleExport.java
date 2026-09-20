@@ -46,6 +46,12 @@ public record UserDataModuleExport(
 
     @SuppressWarnings("unchecked")
     private static Object immutableValue(Object value) {
+        if (value instanceof java.sql.Array sqlArray) {
+            // Materialize while the export transaction still owns its connection. Never serialize a JDBC handle.
+            try { return immutableValue(sqlArray.getArray()); }
+            catch (java.sql.SQLException ex) { throw new IllegalStateException("Cannot materialize export array", ex); }
+            finally { try { sqlArray.free(); } catch (java.sql.SQLException ignored) { /* connection lifecycle owns cleanup */ } }
+        }
         if (value instanceof Map<?, ?> map) {
             TreeMap<String, Object> sorted = new TreeMap<>();
             map.forEach((key, nestedValue) -> {

@@ -63,6 +63,12 @@ public class ExperimentJdbcRepositoryAdapter implements InvestigationRepositoryP
     }
 
     @Override
+    public void lockOwner(Long owner) {
+        if (jdbc.query("SELECT id FROM users WHERE id=? FOR UPDATE", (rs,n)->rs.getLong(1), owner).isEmpty())
+            throw new com.fit.fitnessapp.experiment.domain.ExperimentNotFoundException();
+    }
+
+    @Override
     @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public boolean lockCurrent(Long owner, Long experimentId, long experimentVersion, Long goalId, long goalVersion) {
         return !jdbc.query("""
@@ -94,6 +100,10 @@ public class ExperimentJdbcRepositoryAdapter implements InvestigationRepositoryP
                  WHERE user_id = ?
                  ORDER BY updated_at DESC, id
                 """, (rs, rowNum) -> investigation(rs), userId);
+    }
+    @Override public boolean update(Long owner,Investigation investigation,long expectedVersion) {
+        return jdbc.update("UPDATE investigations SET title=?,problem_statement=?,status=?,aggregate_version=?,updated_at=? WHERE user_id=? AND id=? AND aggregate_version=?",
+                investigation.title(),investigation.problemStatement(),investigation.status().name(),investigation.aggregateVersion(),timestamp(investigation.updatedAt()),owner,investigation.id(),expectedVersion)==1;
     }
 
     @Override

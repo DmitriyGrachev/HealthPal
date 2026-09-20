@@ -30,7 +30,7 @@ class InvestigationServiceTest {
         repository = mock(InvestigationRepositoryPort.class);
         receipts = mock(CommandReceiptPort.class);
         metrics = mock(ExperimentMetrics.class);
-        service = new InvestigationService(repository, receipts, event -> { }, metrics);
+        service = new InvestigationService(repository, receipts, event -> { }, metrics, mock(com.fit.fitnessapp.experiment.application.port.out.QuestionReviewRepositoryPort.class));
     }
 
     @Test

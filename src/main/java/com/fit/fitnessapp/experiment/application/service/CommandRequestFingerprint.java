@@ -22,6 +22,7 @@ final class CommandRequestFingerprint {
     static String investigationCreate(String title, String problemStatement) {
         return digest("INVESTIGATION_CREATE", title, problemStatement);
     }
+    static String investigationEdit(Long id,String title,String problem,long version){return digest("INVESTIGATION_EDIT",id,title,problem,version);}
 
     static String investigationTransition(Long aggregateId, String command, long expectedVersion, String reason) {
         return digest("INVESTIGATION_TRANSITION", aggregateId, command, expectedVersion, reason);

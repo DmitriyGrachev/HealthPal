@@ -9,5 +9,9 @@ public interface UserAuthenticationPort {
 
     CurrentUserView findCurrentUserByUsername(String username);
 
+    com.fit.fitnessapp.auth.domain.AuthenticatedUserPrincipal loadPrincipalByIdentity(Long userId, java.util.UUID epoch);
+
+    CurrentUserView findCurrentUserByIdentity(Long userId, java.util.UUID epoch);
+
     void requireUserExists(Long userId);
 }

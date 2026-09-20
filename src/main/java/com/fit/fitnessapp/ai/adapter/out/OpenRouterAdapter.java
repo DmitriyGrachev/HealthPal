@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 @Component("openRouterPort")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.ai.enabled", havingValue = "true", matchIfMissing = true)
 public class OpenRouterAdapter implements AiModelPort {
 
     private static final Logger log = LoggerFactory.getLogger(OpenRouterAdapter.class);

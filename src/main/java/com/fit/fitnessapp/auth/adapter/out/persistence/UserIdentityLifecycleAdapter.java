@@ -14,6 +14,7 @@ import java.util.Optional;
 public class UserIdentityLifecycleAdapter implements UserIdentityLifecyclePort, UserDataPresenceApi {
 
     private final UserRepository userRepository;
+    private final org.springframework.beans.factory.ObjectProvider<com.fit.fitnessapp.auth.application.port.out.LocalInstallationPort> installations;
     private final UserNoteJpaRepository userNoteRepository;
 
     @Override
@@ -24,6 +25,8 @@ public class UserIdentityLifecycleAdapter implements UserIdentityLifecyclePort, 
 
     @Override
     public Optional<UserIdentityData> findByIdForUpdate(Long userId) {
+        var installation = installations.getIfAvailable();
+        if (installation != null) installation.lock();
         return userRepository.findByIdForUpdate(userId)
                 .map(user -> new UserIdentityData(user.getId(), user.getEmail(), user.getUsername()));
     }

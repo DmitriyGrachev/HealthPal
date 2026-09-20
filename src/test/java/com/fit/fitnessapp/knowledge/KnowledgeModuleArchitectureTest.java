@@ -19,11 +19,11 @@ class KnowledgeModuleArchitectureTest {
         assertThat(knowledge.getAllowedDependencies(modules).stream()
                 .map(Object::toString)
                 .map(value -> value.replace(" ", ""))
-                .toList()).containsExactlyInAnyOrder("api::lifecycle", "auth::current-user", "experiment::query-api", "experiment::api", "job");
+                .toList()).containsExactlyInAnyOrder("api::lifecycle", "auth::current-user", "auth::personal-read", "nutrition::profile-read", "experiment::query-api", "experiment::api", "job");
         assertThat(knowledge.getDirectDependencies(modules).stream()
                 .map(dependency -> dependency.getTargetModule().getIdentifier().toString())
                 .distinct()
-                .toList()).containsOnly("api", "auth", "experiment", "job");
+                .toList()).containsOnly("api", "auth", "experiment", "nutrition", "job");
         assertThat(modules.getModuleByName("experiment").orElseThrow().getDirectDependencies(modules).stream()
                 .map(dependency -> dependency.getTargetModule().getIdentifier().toString()).toList())
                 .doesNotContain("knowledge");
@@ -38,6 +38,10 @@ class KnowledgeModuleArchitectureTest {
                 .toList()).contains("api", "projection-spi", "context-api");
         assertThat(knowledge.getNamedInterfaces().getByName("context-api").orElseThrow()
                 .contains(UserContextQuery.class)).isTrue();
+        assertThat(knowledge.getNamedInterfaces().getByName("context-api").orElseThrow()
+                .contains(com.fit.fitnessapp.knowledge.context.PersonalContextQuery.class)).isTrue();
+        assertThat(knowledge.getNamedInterfaces().getByName("personal-command-api").orElseThrow()
+                .contains(com.fit.fitnessapp.knowledge.application.port.in.PersonalContextCommandUseCase.class)).isTrue();
         assertThat(knowledge.getNamedInterfaces().getByName("context-api").orElseThrow()
                 .contains(com.fit.fitnessapp.knowledge.context.AnswerClaimUsage.class)).isTrue();
         assertThat(knowledge.getNamedInterfaces().getByName("context-api").orElseThrow()

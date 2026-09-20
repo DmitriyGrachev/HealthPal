@@ -1,6 +1,7 @@
 package com.fit.fitnessapp.job;
 
 public interface DurableJobExecutor {
+    default void afterRecovery() { }
 
     boolean supports(String jobType);
 

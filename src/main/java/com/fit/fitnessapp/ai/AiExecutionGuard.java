@@ -49,9 +49,16 @@ public class AiExecutionGuard implements AutoCloseable {
             throw new AiBulkheadFullException("User AI concurrency limit reached");
         }
 
+        // The provider owns the permits once it starts, even if its caller times out.
+        var phase = new java.util.concurrent.atomic.AtomicInteger(0); // queued, running, released
+        Runnable release = () -> { userBulkhead.release(); globalBulkhead.release(); };
         try {
             budgetService.reserve(userId, estimatedTokens);
-            Future<T> future = executor.submit(operation::get);
+            Future<T> future = executor.submit(() -> {
+                if (!phase.compareAndSet(0, 1)) throw new java.util.concurrent.CancellationException();
+                try { return operation.get(); }
+                finally { if (phase.compareAndSet(1, 2)) release.run(); }
+            });
             try {
                 return future.get(policy.overallDeadline().toMillis(), TimeUnit.MILLISECONDS);
             } catch (TimeoutException e) {
@@ -69,8 +76,8 @@ public class AiExecutionGuard implements AutoCloseable {
                 throw new IllegalStateException("AI execution failed", cause);
             }
         } finally {
-            userBulkhead.release();
-            globalBulkhead.release();
+            // Covers reserve/submit failure and cancellation before the task starts.
+            if (phase.compareAndSet(0, 2)) release.run();
         }
     }
 

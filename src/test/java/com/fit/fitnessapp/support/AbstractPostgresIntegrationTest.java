@@ -11,6 +11,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 public abstract class AbstractPostgresIntegrationTest {
 
     private static final String PGVECTOR_IMAGE = "pgvector/pgvector:pg16";
+    private static final String NATIVE_URL = System.getenv("HEALTHPAL_FULL_TEST_PG_URL");
 
     protected static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PGVECTOR_IMAGE)
             .withDatabaseName("fitnessapp_test")
@@ -18,15 +19,26 @@ public abstract class AbstractPostgresIntegrationTest {
             .withPassword("fitness");
 
     static {
-        POSTGRES.start();
+        if (NATIVE_URL == null || NATIVE_URL.isBlank()) POSTGRES.start();
+        else {
+            if (!NATIVE_URL.matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/healthpal_full_test"))
+                throw new IllegalStateException("Native integration tests require an explicit loopback /healthpal_full_test fixture");
+            // The caller prepares this disposable database and pgvector. Never create, clean or substitute a target here.
+            try (var c=java.sql.DriverManager.getConnection(NATIVE_URL,System.getenv("HEALTHPAL_TEST_PG_USER"),System.getenv("HEALTHPAL_TEST_PG_PASSWORD"));
+                 var s=c.createStatement();var r=s.executeQuery("SELECT shobj_description(oid,'pg_database') FROM pg_database WHERE datname=current_database()")) {
+                if(!r.next() || !"healthpal-disposable-full-test".equals(r.getString(1)))
+                    throw new IllegalStateException("Unmarked native integration test database");
+            } catch(java.sql.SQLException ex) { throw new IllegalStateException("Native integration fixture unavailable",ex); }
+        }
     }
 
     @DynamicPropertySource
     static void registerPostgresProperties(DynamicPropertyRegistry registry) {
         registry.add("app.knowledge.consistency-refresh.enabled", () -> "false");
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        boolean nativePg=NATIVE_URL!=null && !NATIVE_URL.isBlank();
+        registry.add("spring.datasource.url", ()->nativePg?NATIVE_URL:POSTGRES.getJdbcUrl());
+        registry.add("spring.datasource.username", ()->nativePg?System.getenv("HEALTHPAL_TEST_PG_USER"):POSTGRES.getUsername());
+        registry.add("spring.datasource.password", ()->nativePg?System.getenv("HEALTHPAL_TEST_PG_PASSWORD"):POSTGRES.getPassword());
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "4");
         registry.add("spring.datasource.hikari.minimum-idle", () -> "0");

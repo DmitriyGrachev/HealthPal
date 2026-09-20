@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.*;
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.memory.embeddings-enabled", havingValue = "true", matchIfMissing = true)
 public class KnowledgeMemoryProjectionAdapter implements MemoryProjectionPort, ContextNarrativeSearch {
     private final VectorStore vectors;
     private final JdbcTemplate jdbc;

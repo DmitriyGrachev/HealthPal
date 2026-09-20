@@ -37,7 +37,7 @@ public class UserDataExportManifestService implements UserDataExportManifestUseC
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public UserDataExportManifest exportUserData(Long userId) {
         UserIdentityData user = userIdentityPort.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));

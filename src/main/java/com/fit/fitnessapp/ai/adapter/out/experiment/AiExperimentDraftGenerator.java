@@ -27,6 +27,7 @@ import java.util.Optional;
 
 /** Optional, grounded AI proposal adapter. The manual experiment flow does not depend on this bean. */
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.ai.experiment-draft-enabled", havingValue = "true", matchIfMissing = false)
 public class AiExperimentDraftGenerator implements ExperimentDraftGenerator {
 
     private static final String PROMPT_TEMPLATE = "experiment-proposal-v2.md";

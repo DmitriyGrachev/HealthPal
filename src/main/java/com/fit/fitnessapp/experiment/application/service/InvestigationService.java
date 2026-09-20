@@ -25,13 +25,15 @@ public class InvestigationService implements InvestigationCommandUseCase, Invest
     private final CommandReceiptPort receipts;
     private final ApplicationEventPublisher events;
     private final ExperimentMetrics metrics;
+    private final com.fit.fitnessapp.experiment.application.port.out.QuestionReviewRepositoryPort reviews;
 
     public InvestigationService(InvestigationRepositoryPort investigations, CommandReceiptPort receipts,
-                                 ApplicationEventPublisher events, ExperimentMetrics metrics) {
+                                 ApplicationEventPublisher events, ExperimentMetrics metrics, com.fit.fitnessapp.experiment.application.port.out.QuestionReviewRepositoryPort reviews) {
         this.investigations = investigations;
         this.receipts = receipts;
         this.events = events;
         this.metrics = metrics;
+        this.reviews = reviews;
     }
 
     @Override
@@ -95,6 +97,7 @@ public class InvestigationService implements InvestigationCommandUseCase, Invest
             }
             throw new AggregateVersionConflictException();
         }
+        if(target==InvestigationStatus.RESOLVED || target==InvestigationStatus.ARCHIVED)reviews.cancelForQuestion(userId,investigationId,updatedAt);
         Investigation result = investigations.findByUserIdAndId(userId, investigationId)
                 .orElseThrow(ExperimentNotFoundException::new);
         if (!receipts.insert(userId, AGGREGATE, investigationId, idempotencyKey,
@@ -111,6 +114,18 @@ public class InvestigationService implements InvestigationCommandUseCase, Invest
     public List<Investigation> findAll(Long userId) {
         requireOwner(userId);
         return investigations.findAllByUserId(userId);
+    }
+    @Override @Transactional
+    public Investigation edit(Long owner,Long id,String title,String problem,long expectedVersion,String key) {
+        requireOwner(owner);requireAggregateId(id);requireVersion(expectedVersion);requireKey(key);
+        String nextTitle=requireText(title,"title",160),nextProblem=requireText(problem,"problemStatement",4000);
+        String fingerprint=CommandRequestFingerprint.investigationEdit(id,nextTitle,nextProblem,expectedVersion);
+        var prior=receipts.find(owner,AGGREGATE,key);if(prior.isPresent())return replay(owner,prior.get(),id,fingerprint);
+        var current=investigations.findByUserIdAndId(owner,id).orElseThrow(ExperimentNotFoundException::new);
+        current.edit(nextTitle,nextProblem,expectedVersion,java.time.Clock.systemUTC());
+        if(!investigations.update(owner,current,expectedVersion))throw new AggregateVersionConflictException();
+        if(!receipts.insert(owner,AGGREGATE,id,key,current.aggregateVersion(),fingerprint,current.updatedAt()))throw new IdempotencyConflictException();
+        return current;
     }
 
     @Override

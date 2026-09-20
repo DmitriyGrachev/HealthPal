@@ -14,8 +14,8 @@ public class RegisterService implements RegisterUserPort {
 
     private final UserPersistencePort userPersistencePort;
 
-    public void registerUser(RegisterRequest registerRequest){
-        userPersistencePort.registerUser(new RegisterRequest(
+    public Long registerUser(RegisterRequest registerRequest){
+        return userPersistencePort.registerUser(new RegisterRequest(
                 registerRequest.username().trim(),
                 registerRequest.password(),
                 registerRequest.email().trim().toLowerCase(Locale.ROOT)));

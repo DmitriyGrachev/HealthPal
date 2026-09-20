@@ -32,3 +32,10 @@ Thumbs.db
 
 # Local environment variables
 .env
+
+# Web build and local development output
+/web/node_modules/
+/web/dist/
+/web/test-results/
+/web/playwright-report/
+/web/*.tsbuildinfo

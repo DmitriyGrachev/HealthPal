@@ -17,6 +17,7 @@ import java.util.UUID;
 
 /** Claims one fresh row immediately before each execution. */
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.jobs.worker.enabled", havingValue = "true", matchIfMissing = true)
 public class DurableJobWorker {
 
     private static final Logger log = LoggerFactory.getLogger(DurableJobWorker.class);
@@ -25,6 +26,10 @@ public class DurableJobWorker {
     private final List<DurableJobExecutor> executors;
     private final DurableJobLeaseHeartbeat leaseHeartbeat;
     private final String owner;
+    @org.springframework.beans.factory.annotation.Value("${app.jobs.worker.allowed-types:}")
+    private String allowedTypes = "";
+    @org.springframework.beans.factory.annotation.Value("${app.jobs.worker.lease-millis:900000}")
+    private long leaseMillis = 900000;
 
     public DurableJobWorker(DurableJobUseCase durableJobUseCase, List<DurableJobExecutor> executors) {
         this(durableJobUseCase, executors, DurableJobLeaseHeartbeat.noop());
@@ -41,11 +46,14 @@ public class DurableJobWorker {
         this.owner = "worker-" + UUID.randomUUID();
     }
 
-    @Scheduled(fixedDelay = 60_000)
+    @Scheduled(fixedDelayString = "${app.jobs.worker.interval-millis:60000}")
     public void processDurableJobs() {
-        durableJobUseCase.recoverExpiredJobs();
+        var types=java.util.Arrays.stream(allowedTypes.split(",")).map(String::trim).filter(s->!s.isEmpty()).collect(java.util.stream.Collectors.toSet());
+        if(types.isEmpty())durableJobUseCase.recoverExpiredJobs();else durableJobUseCase.recoverExpiredJobs(types);
+        executors.forEach(DurableJobExecutor::afterRecovery);
         while (true) {
-            Optional<DurableJobClaim> claim = durableJobUseCase.claimNext(owner, LEASE);
+            Optional<DurableJobClaim> claim = types.isEmpty()?durableJobUseCase.claimNext(owner, Duration.ofMillis(leaseMillis))
+                    :durableJobUseCase.claimNext(owner, Duration.ofMillis(leaseMillis),types);
             if (claim.isEmpty()) {
                 return;
             }
@@ -63,10 +71,12 @@ public class DurableJobWorker {
             return;
         }
 
-        try (DurableJobLeaseHeartbeat.Registration ignored = leaseHeartbeat.track(claim, LEASE)) {
+        try (DurableJobLeaseHeartbeat.Registration ignored = leaseHeartbeat.track(claim, Duration.ofMillis(leaseMillis))) {
             try {
                 executor.executeClaim(claim);
-                if (!durableJobUseCase.completeJob(claim)) {
+                boolean terminalChat="CHAT_TURN".equals(claim.job().jobType()) && durableJobUseCase.getJob(claim.jobId())
+                        .map(job->job.status()!=com.fit.fitnessapp.job.JobStatus.RUNNING).orElse(true);
+                if (!terminalChat && !durableJobUseCase.completeJob(claim)) {
                     log.warn("Durable job completion rejected reasonCode=FENCE_REJECTED");
                 }
             } catch (Exception failure) {

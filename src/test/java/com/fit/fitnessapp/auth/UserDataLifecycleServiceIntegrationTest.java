@@ -54,6 +54,49 @@ import static org.mockito.Mockito.when;
 @Import(UserDataLifecycleServiceIntegrationTest.RollbackTestConfiguration.class)
 class UserDataLifecycleServiceIntegrationTest extends AbstractPostgresIntegrationTest {
 
+    @Autowired private org.springframework.context.ApplicationContext app;
+
+    @Test void deletesThePersonalGraphIncludingReviewsToolReceiptsAndReferences() {
+        long owner=insertUser("personal-graph"), other=insertUser("personal-control");
+        UUID epoch=jdbc.queryForObject("SELECT lifecycle_epoch FROM users WHERE id=?",UUID.class,owner);
+        var facts=app.getBean(com.fit.fitnessapp.knowledge.application.port.in.PersonalContextCommandUseCase.class);
+        var fact=facts.execute(owner,new com.fit.fitnessapp.knowledge.application.port.in.PersonalContextCommandUseCase.Command(UUID.randomUUID(),
+            com.fit.fitnessapp.knowledge.application.port.in.PersonalContextCommandUseCase.Action.CREATE,null,0,null,null,
+            "schedule.training","Personal graph fact",LocalDate.now(java.time.ZoneOffset.UTC),null,"UTC",null,false));
+        var segment=app.getBean(com.fit.fitnessapp.knowledge.context.PersonalFactQuery.class).target(owner,fact.entryId()).segments().getFirst();
+        var ref=new com.fit.fitnessapp.experiment.api.QuestionContextReference(segment.entryId(),segment.segmentId(),segment.claimId(),segment.entryVersion(),segment.sourceVersion(),"NOW",null,null);
+        var chat=app.getBean(com.fit.fitnessapp.ai.application.port.in.ConversationUseCase.class).create(owner,epoch,UUID.randomUUID());
+        var question=app.getBean(com.fit.fitnessapp.experiment.application.port.in.PersonalQuestionUseCase.class).execute(owner,epoch,
+            new com.fit.fitnessapp.experiment.application.port.in.PersonalQuestionUseCase.Command(UUID.randomUUID(),
+                com.fit.fitnessapp.experiment.application.port.in.PersonalQuestionUseCase.Action.CREATE,null,0,"Personal graph question","Details",List.of(ref),chat.id()));
+        var decision=app.getBean(com.fit.fitnessapp.experiment.application.port.in.QuestionDecisionUseCase.class).execute(owner,epoch,
+            new com.fit.fitnessapp.experiment.application.port.in.QuestionDecisionUseCase.Command(UUID.randomUUID(),question.questionId(),0,null,"NO_CHANGE",null,"Own choice",LocalDate.now(java.time.ZoneOffset.UTC),List.of(ref)));
+        app.getBean(com.fit.fitnessapp.experiment.application.port.in.QuestionReviewUseCase.class).execute(owner,epoch,
+            new com.fit.fitnessapp.experiment.application.port.in.QuestionReviewUseCase.Command(UUID.randomUUID(),
+                com.fit.fitnessapp.experiment.application.port.in.QuestionReviewUseCase.Action.SCHEDULE,question.questionId(),1,null,null,decision.decisionId(),
+                LocalDate.now(java.time.ZoneOffset.UTC).plusDays(2),java.time.LocalTime.of(9,0),"UTC",null,null));
+        UUID turn=UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO ai_chat_turn(id,user_id,conversation_id,ordinal,client_request_id,request_fingerprint,status,scope,time_zone,created_at)
+            VALUES(?,?,?,1,?,?,'COMPLETED','NOW','UTC',now())
+            """,turn,owner,chat.id(),UUID.randomUUID(),"a".repeat(64));
+        jdbc.update("INSERT INTO ai_chat_message(id,user_id,conversation_id,turn_id,role,content,created_at) VALUES(?,?,?,?,'USER','Graph message',now())",UUID.randomUUID(),owner,chat.id(),turn);
+        jdbc.update("""
+            INSERT INTO ai_chat_tool_operation(id,user_id,conversation_id,turn_id,continuation_version,ordinal,tool_name,status,normalized_args,target_entry_id,created_at)
+            VALUES(?,?,?,?,0,0,'personal_create','APPLIED','{}'::jsonb,?,now())
+            """,UUID.randomUUID(),owner,chat.id(),turn,fact.entryId());
+        jdbc.update("INSERT INTO ai_chat_continuation(user_id,turn_id,client_request_id,request_fingerprint,before_revision,after_revision,kind,created_at) VALUES(?,?,?,?,0,1,'CONFIRM',now())",owner,turn,UUID.randomUUID(),"b".repeat(64));
+        String exported=objectMapper.writeValueAsString(manifestUseCase.exportUserData(owner));
+        assertThat(exported).contains("Personal graph fact","Own choice","questionReviews","Graph message");
+        assertThat(lifecycleUseCase.deleteAccount(owner).success()).isTrue();
+        for(String table:List.of("knowledge_personal_entries","knowledge_personal_entry_operations","knowledge_claim_usage",
+                "investigations","investigation_decisions","investigation_reviews","investigation_context_links","investigation_conversations",
+                "experiment_command_receipts","ai_conversation","ai_chat_turn","ai_chat_message","ai_chat_tool_operation","ai_chat_continuation"))
+            assertThat(count(table,"user_id",owner)).as(table).isZero();
+        assertThat(count("users","id",other)).isOne();
+        lifecycleUseCase.deleteAccount(other);
+    }
+
     @Autowired
     private UserDataLifecycleUseCase lifecycleUseCase;
 
@@ -199,18 +242,20 @@ class UserDataLifecycleServiceIntegrationTest extends AbstractPostgresIntegratio
         assertThat(moduleCategories(v2, "experiment"))
                 .containsExactlyInAnyOrder(
                         "investigations", "goals", "experiments", "transitions", "checkIns", "outcomes",
-                        "evaluations", "decisions", "evidenceRefs", "command_receipts");
+                        "evaluations", "decisions", "evidenceRefs", "command_receipts",
+                        "investigation_decisions", "investigation_context_links", "investigation_conversations", "investigation_reviews", "goal_primary_periods");
         assertThat(moduleCategories(v2, "knowledge"))
                 .containsExactlyInAnyOrder(
                         "knowledge_claims", "knowledge_claim_evidence", "knowledge_claim_command_receipts",
                         "knowledge_claim_usage", "knowledge_claim_conflicts", "knowledge_deletion_receipts", "memory_projection_generations",
-                        "knowledge_conflict_command_receipts", "knowledge_claim_drift");
+                        "knowledge_conflict_command_receipts", "knowledge_claim_drift",
+                        "knowledge_personal_entries", "knowledge_personal_entry_operations", "knowledge_personal_deletions");
 
         var knowledgeModule = v2.modules().stream()
                 .filter(module -> module.moduleKey().equals("knowledge"))
                 .findFirst()
                 .orElseThrow();
-        assertThat(knowledgeModule.schemaVersion()).isEqualTo(5);
+        assertThat(knowledgeModule.schemaVersion()).isEqualTo(6);
         @SuppressWarnings("unchecked")
         var exportedConflictReceipts = (List<Map<String, Object>>) knowledgeModule.data().get("conflictCommandReceipts");
         assertThat(exportedConflictReceipts).hasSize(1).allSatisfy(row -> assertThat(row)
@@ -264,7 +309,7 @@ class UserDataLifecycleServiceIntegrationTest extends AbstractPostgresIntegratio
                 .filter(module -> module.moduleKey().equals("experiment"))
                 .findFirst()
                 .orElseThrow();
-        assertThat(experimentModule.schemaVersion()).isEqualTo(2);
+        assertThat(experimentModule.schemaVersion()).isEqualTo(5);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> exportedInvestigations = (List<Map<String, Object>>)
                 experimentModule.data().get("investigations");
@@ -979,6 +1024,13 @@ class UserDataLifecycleServiceIntegrationTest extends AbstractPostgresIntegratio
 
     @TestConfiguration
     static class RollbackTestConfiguration {
+        // Exercise stale-event deletion fences without enabling Telegram polling or an external client.
+        @Bean TelegramNotificationListener testNotificationListener(TelegramBotService service, TelegramUserRepository users) {
+            return new TelegramNotificationListener(service, users);
+        }
+        @Bean TelegramAiResponseListener testAiResponseListener(TelegramBotService service) {
+            return new TelegramAiResponseListener(service);
+        }
 
         @Bean
         RollbackProbeParticipant rollbackProbeParticipant() {

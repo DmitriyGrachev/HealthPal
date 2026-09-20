@@ -23,7 +23,7 @@ public class UserPersistenceAdapter implements UserPersistencePort, UserApi {
     private final PasswordEncoder passwordEncoder;
 
     @Override
-    public void registerUser(RegisterRequest registerRequest){
+    public Long registerUser(RegisterRequest registerRequest){
         String normalizedEmail = registerRequest.email() != null ? registerRequest.email().toLowerCase().trim() : null;
 
         if(userRepository.existsUserByUsername(registerRequest.username())){
@@ -40,6 +40,7 @@ public class UserPersistenceAdapter implements UserPersistencePort, UserApi {
         user.setRoles(Set.of(Role.USER));
         try {
             userRepository.saveAndFlush(user);
+            return user.getId();
         } catch (DataIntegrityViolationException exception) {
             throw new UserAlreadyExistsException("User with such username or email already exists");
         }

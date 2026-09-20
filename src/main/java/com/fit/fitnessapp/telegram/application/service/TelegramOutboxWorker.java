@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "telegram.outbox.worker.enabled", havingValue = "true", matchIfMissing = true)
 public class TelegramOutboxWorker {
 
     private final TelegramBotService telegramBotService;

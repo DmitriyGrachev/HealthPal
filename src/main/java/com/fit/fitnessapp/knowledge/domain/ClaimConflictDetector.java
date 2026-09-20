@@ -27,7 +27,8 @@ public final class ClaimConflictDetector {
     }
 
     private boolean eligible(KnowledgeClaim claim, Instant now) {
-        return claim.id() != null && claim.temporalStatus() == ClaimTemporalStatus.ACTIVE
+        return !"USER_CONTEXT".equals(claim.source().sourceType())
+                && claim.id() != null && claim.temporalStatus() == ClaimTemporalStatus.ACTIVE
                 && claim.verification() != ClaimVerification.REFUTED
                 && !claim.observedAt().isAfter(now)
                 && (claim.validFrom() == null || !claim.validFrom().isAfter(now))

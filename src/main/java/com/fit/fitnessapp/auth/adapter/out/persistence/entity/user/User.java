@@ -12,11 +12,17 @@ import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "users")
-public class User implements UserDetails {
+public class User implements com.fit.fitnessapp.auth.domain.IdentityUserDetails {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "lifecycle_epoch", nullable = false, updatable = false)
+    private UUID lifecycleEpoch = UUID.randomUUID();
+
+    public UUID getLifecycleEpoch() { return lifecycleEpoch; }
+    public void setLifecycleEpoch(UUID lifecycleEpoch) { this.lifecycleEpoch = lifecycleEpoch; }
 
     @Column(nullable = false, unique = true, length = 64)
     private String username;

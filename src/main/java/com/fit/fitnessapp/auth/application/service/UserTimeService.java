@@ -33,6 +33,12 @@ public class UserTimeService {
         }
     }
 
+    public ZoneId resolveIanaZoneIdStrict(String timeZone) {
+        if (timeZone == null || !ZoneId.getAvailableZoneIds().contains(timeZone.trim()))
+            throw new IllegalArgumentException("A supported IANA timezone is required");
+        return ZoneId.of(timeZone.trim());
+    }
+
     public LocalDateTime toUserLocalDateTime(Instant instant, String userIanaTimezone) {
         ZoneId zoneId = resolveUserZoneId(userIanaTimezone);
         return LocalDateTime.ofInstant(instant, zoneId);

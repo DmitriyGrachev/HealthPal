@@ -4,6 +4,6 @@ import com.fit.fitnessapp.auth.domain.RegisterRequest;
 
 public interface UserPersistencePort {
 
-    void registerUser(RegisterRequest registerRequest);
+    Long registerUser(RegisterRequest registerRequest);
 
 }
