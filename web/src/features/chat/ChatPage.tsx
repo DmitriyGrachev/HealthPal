@@ -93,6 +93,6 @@ function Workspace({ conversationId, archived, onAccepted }: { conversationId: s
     <MessageComposer text={chat.draft.text} context={chat.draft.context} onText={chat.setText} onContext={chat.setContext}
       blocked={blocked} pending={Boolean(chat.draft.pending || chat.draft.pendingAction)} sending={chat.sending} disabledReason={disabledReason}
       onSend={() => chat.send()} onRecover={chat.recover} />
-    <p className="chat-note">Можно попросить сохранить сведения или изменить цель. Результат появится отдельной карточкой. {ready ? 'Выбранный контекст обрабатывает подключённая модель.' : ''}</p>
+    <p className="chat-note">Можно записать еду или тренировку, сохранить сведения и изменить цель. Например: «Запиши сегодня завтрак: йогурт 150 г». Перед записью проверь карточку. «Сейчас» включает журналы последних 7 дней; выбранный период — до 31 дня. {ready ? 'Выбранный контекст обрабатывает подключённая модель.' : ''}</p>
   </>
 }

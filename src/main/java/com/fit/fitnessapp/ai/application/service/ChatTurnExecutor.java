@@ -45,12 +45,15 @@ public class ChatTurnExecutor implements DurableJobExecutor {
                 var definitions=registry.definitions(turn.effectiveCommand());
                 String input=withExtra(prepared,"availableUndo",context.undoable().stream().map(op->Map.of("operationId",op.id(),"tool",op.tool())).toList());
                 result=call(owner,prepared,input,definitions);
-                if(result.toolCalls().size()==1 && result.toolCalls().getFirst().name().equals("read_personal_context")) {
-                    ChatToolSchemas.parse(result.toolCalls().getFirst(),Set.of());
-                    result=call(owner,prepared,withExtra(prepared,"readResult","canonical contains the selected context"),
-                            definitions.stream().filter(d->!d.name().equals("read_personal_context")).toList());
+                var reads=new ArrayList<Object>();
+                for(int step=0;result.toolCalls().stream().anyMatch(p->registry.isRead(p.name()));step++){
+                    if(step>=2 || result.toolCalls().size()!=1)throw new ChatException("MODEL_TOOL_LIMIT");
+                    var read=result.toolCalls().getFirst();requireAllowed(read,definitions);reads.add(registry.read(read,context));
+                    definitions=registry.afterRead(read,definitions,turn.effectiveCommand()).stream().filter(d->!d.name().equals(read.name())).toList();
+                    result=call(owner,prepared,withExtra(prepared,"readResults",reads),definitions);
                 }
                 if(!result.toolCalls().isEmpty()) {
+                    for(var proposal:result.toolCalls())requireAllowed(proposal,definitions);
                     tools.propose(claim,context,result.toolCalls());
                     if(conversations.turn(owner,turn.id()).orElseThrow().status().equals("WAITING_INPUT"))return;
                     existing=tools.operations(owner,turn.id()).stream().filter(op->op.revision()==turn.continuationVersion() && !op.status().equals("CANCELLED")).toList();
@@ -78,6 +81,9 @@ public class ChatTurnExecutor implements DurableJobExecutor {
         } catch(RuntimeException failure){
             publication.fail(claim,errorCode(failure));
         }
+    }
+    private static void requireAllowed(ChatToolProposal proposal,List<ChatToolDefinition> definitions){
+        if(definitions.stream().noneMatch(d->d.name().equals(proposal.name())))throw new ChatException("TOOL_NOT_ALLOWED");
     }
     private ConversationModelPort.Result call(Long owner,PreparedConversationContext prepared,String input,List<ChatToolDefinition> definitions) {
         String measured=prepared.system()+input+ChatJson.write(definitions);

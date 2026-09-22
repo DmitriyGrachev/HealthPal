@@ -21,10 +21,12 @@ public class PersonalAnswerContextService implements PersonalAnswerContext {
     private final PersonalContextEntryRepositoryPort entries;
     private final PersonalGoalQuery goals;
     private final PersonalQuestionQuery questions;
+    private final List<PersonalAnswerContributor> contributors;
     private static final JsonMapper JSON=JsonMapper.builder().build();
     public PersonalAnswerContextService(PersonalContextQuery context,OwnerContextQuery owners,KnowledgeClaimRepositoryPort claims,
-            PersonalContextEntryRepositoryPort entries,PersonalGoalQuery goals,PersonalQuestionQuery questions) {
+            PersonalContextEntryRepositoryPort entries,PersonalGoalQuery goals,PersonalQuestionQuery questions,List<PersonalAnswerContributor> contributors) {
         this.context=context;this.owners=owners;this.claims=claims;this.entries=entries;this.goals=goals;this.questions=questions;
+        this.contributors=List.copyOf(contributors);
     }
     @Override @Transactional(readOnly=true) public Prepared prepare(PersonalContextRequest request,int byteBudget) {
         if(request.purpose()!=ContextPurpose.PERSONAL_CHAT || request.includeLegacy() || request.scope()==PersonalContextRequest.Scope.AT
@@ -62,6 +64,13 @@ public class PersonalAnswerContextService implements PersonalAnswerContext {
                 refs.add(new PersonalAnswerManifest.Source(alias,"QUESTION",null,null,question.id(),0,question.version(),null,hash(item)));
             }
         }
+        int extraIndex=0;
+        for(var contributor:contributors)for(var extra:contributor.items(request,snapshot.timeZone())){
+            String alias="J"+(extraIndex+1);var item=new LinkedHashMap<String,Object>(extra.data());item.put("alias",alias);item.put("kind",extra.kind());
+            int cost=size(item);if(cost>remaining || refs.size()>=64){omitted=true;continue;}
+            remaining-=cost;extraIndex++;data.add(item);
+            refs.add(new PersonalAnswerManifest.Source(alias,extra.kind(),null,null,extra.id(),0,extra.version(),hash(item),hash(item)));
+        }
         var fingerprint=new LinkedHashMap<String,Object>();
         fingerprint.put("scope",request.scope());fingerprint.put("from",snapshot.fromDate());fingerprint.put("to",snapshot.toDate());
         fingerprint.put("zone",snapshot.timeZone());fingerprint.put("epoch",identity.lifecycleEpoch());fingerprint.put("policy",3);
@@ -92,6 +101,10 @@ public class PersonalAnswerContextService implements PersonalAnswerContext {
         if(ref.kind().equals("QUESTION")){
             var question=questions.find(owner,ref.id()).orElseThrow(()->new PersonalContextException("FACT_NOT_FOUND"));
             return Map.of("kind","QUESTION","question",question,"changed",question.version()!=ref.version());
+        }
+        for(var contributor:contributors)if(contributor.supports(ref.kind())){
+            var current=contributor.current(owner,ref);var item=new LinkedHashMap<String,Object>(current.data());item.put("alias",ref.alias());item.put("kind",current.kind());
+            return Map.of("kind",ref.kind(),"data",current.data(),"changed",!hash(item).equals(ref.projectionHash()));
         }
         var goal=goals.all(owner).stream().filter(g->g.id().equals(ref.id())).findFirst()
                 .orElseThrow(()->new PersonalContextException("FACT_NOT_FOUND"));

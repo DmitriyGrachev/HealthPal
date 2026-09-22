@@ -35,7 +35,7 @@ public class ConversationPresentationService {
             return new TurnView(t.id(),t.conversationId(),t.ordinal(),t.clientRequestId(),t.status(),t.text(),
                     t.answerJson()==null?null:ChatJson.read(t.answerJson(),ChatAnswer.class),t.context(),t.timeZone(),t.errorCode(),t.createdAt(),t.finishedAt(),
                     freshness,manifest==null || !t.status().equals("COMPLETED")?List.of():manifest.sources().stream()
-                    .map(s->new SourceLink(s.alias(),s.kind(),(s.kind().equals("FACT")?"Личные сведения ":s.kind().equals("QUESTION")?"Вопрос ":"Цель ")+s.alias())).toList(),
+                    .map(s->new SourceLink(s.alias(),s.kind(),(s.kind().equals("FACT")?"Личные сведения ":s.kind().equals("QUESTION")?"Вопрос ":s.kind().equals("GOAL")?"Цель ":s.kind().equals("FOOD_CATALOG")?"Каталог ":s.kind().equals("JOURNAL_SCOPE")?"Доступные источники ":"Дневник ")+s.alias())).toList(),
                     manifest!=null && manifest.omitted(),t.redacted(),t.historyOmitted(),t.continuationVersion(),t.pendingPrompt(),
                     operations.list(owner,t.id()).stream().map(op->card(t,op)).toList(),operations.clarifications(owner,t.id()));
         }).toList();

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { journalDate } from '../../lib/journalDate'
 import { Link } from 'react-router-dom'
 import { Dumbbell } from 'lucide-react'
 import { useSession } from '../../app/SessionProvider'
@@ -17,7 +19,8 @@ export function WorkoutsPage() {
   return <Journal key={session!.owner.id + '.' + session!.owner.lifecycleEpoch} zone={settings!.timeZone} />
 }
 function Journal({ zone }: { zone: string }) {
-  const today = todayIn(zone), [date, setDate] = useState(today)
+  const [params] = useSearchParams()
+  const today = todayIn(zone), [date, setDate] = useState(() => journalDate(params.get('date'), today))
   const [day, setDay] = useState<WorkoutDay>(), [loadError, setLoadError] = useState('')
   const generation = useRef(0), command = useWorkoutCommand()
   const [editor, setEditor] = useState<{ draft: WorkoutDraft; entry?: WorkoutEntry }>()

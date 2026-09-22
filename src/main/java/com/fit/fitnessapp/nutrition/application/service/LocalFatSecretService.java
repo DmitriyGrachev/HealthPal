@@ -14,7 +14,7 @@ import java.time.*;
 import java.util.*;
 import java.util.stream.Collectors;
 @Service
-public class LocalFatSecretService {
+public class LocalFatSecretService implements com.fit.fitnessapp.nutrition.ExternalNutritionConnection {
     private final FatSecretApiPort auth;
     private final ExternalNutritionProvider provider;
     private final NutritionCommandPort connections;

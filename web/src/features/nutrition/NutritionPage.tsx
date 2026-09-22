@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { journalDate } from '../../lib/journalDate'
 import { Link } from 'react-router-dom'
 import { useSession } from '../../app/SessionProvider'
 import { ContextDialog } from '../../components/ContextDialog'
@@ -17,7 +19,8 @@ export function NutritionPage() {
   return <Journal key={session!.owner.id + '.' + session!.owner.lifecycleEpoch} zone={settings!.timeZone} />
 }
 function Journal({ zone }: { zone: string }) {
-  const [date, setDate] = useState(todayIn(zone)), [day, setDay] = useState<NutritionDay>(), [foods, setFoods] = useState<Food[]>([])
+  const [params] = useSearchParams()
+  const [date, setDate] = useState(() => journalDate(params.get('date'), todayIn(zone))), [day, setDay] = useState<NutritionDay>(), [foods, setFoods] = useState<Food[]>([])
   const [query, setQuery] = useState(''), [catalog, setCatalog] = useState<Food[]>([]), [loadError, setLoadError] = useState(''), [catalogError, setCatalogError] = useState('')
   const [editor, setEditor] = useState<{ draft: MealDraft; meal?: Meal }>(), [foodEditor, setFoodEditor] = useState<{ food?: Food }>()
   const [deleting, setDeleting] = useState<{ meal?: Meal; food?: Food }>(), [receipt, setReceipt] = useState<Receipt>()

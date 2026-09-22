@@ -6,7 +6,7 @@ export interface Answer { blocks: { kind: string; text: string; sourceAliases: s
 export interface ActionCard {
   id: string; tool: string; status: string; label: string; value: string | null; fromDate: string | null
   untilDateExclusive: string | null; timeZone: string | null; details: string[]; errorCode: string | null; canUndo: boolean; needsClarification: boolean
-  resource?: { kind: 'QUESTION'; id: number } | null
+  resource?: { kind: 'QUESTION'; id: number } | { kind: 'MEAL' | 'WORKOUT'; key: string; date: string } | null
 }
 export interface Turn {
   id: string; conversationId: string; ordinal: number; clientRequestId: string

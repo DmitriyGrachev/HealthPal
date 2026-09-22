@@ -20,6 +20,7 @@ import java.util.*;
         @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = TestComponent.class),
         @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = {FitnessAppApplication.class, LocalFlywayMigrationStrategy.class})})
 @EntityScan("com.fit.fitnessapp") @EnableJpaRepositories("com.fit.fitnessapp")
+@Import(NativeJournalChatConfiguration.class)
 public class NativeJournalTestApplication {
     public static Map<String, Object> properties() throws Exception {
         String url = System.getenv("HEALTHPAL_FULL_TEST_PG_URL");

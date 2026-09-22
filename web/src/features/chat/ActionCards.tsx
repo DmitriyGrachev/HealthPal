@@ -19,10 +19,10 @@ export function ActionCards({ turn, disabled, canContinue, onContinue, onUndo, o
     {turn.actions.map(action => <section className={'chat-action ' + action.status.toLowerCase()} key={action.id} aria-label={action.label}>
       <small>{statuses[action.status] || 'Обработка'} · {operations[action.tool] || 'Изменение'}</small>
       <h3>{action.label}</h3>{action.value ? <p>{action.value}</p> : null}
-      {action.fromDate ? <p className="field-help">{action.tool === 'question_decide' ? 'Дата решения: ' : 'С '}{action.fromDate}{action.untilDateExclusive ? ' до ' + action.untilDateExclusive + ' (не включая)' : ''} · {action.timeZone}</p> : null}
+      {action.fromDate ? <p className="field-help">{action.tool === 'question_decide' ? 'Дата решения: ' : /^(meal|workout)_/.test(action.tool) ? 'День записи: ' : 'С '}{action.fromDate}{action.untilDateExclusive ? ' до ' + action.untilDateExclusive + ' (не включая)' : ''} · {action.timeZone}</p> : null}
       {action.details.length && action.status === 'WAITING_INPUT' ? <ul className="change-details">{action.details.map((detail, i) => <li key={i}>{detail}</li>)}</ul> : null}
       {action.status === 'FAILED' ? <p className="error">{errorMessage(new ApiError({ code: action.errorCode || 'OPERATION_FAILED', status: 409, message: 'Изменение не сохранено.' }))}</p> : null}
-      {action.status === 'APPLIED' ? <div className="action-buttons">{action.resource?.kind === 'QUESTION' ? <Link className="text-button" to={'/questions/' + action.resource.id}>Открыть вопрос</Link> : <Link className="text-button" to="/me">Открыть «Обо мне»</Link>}
+      {action.status === 'APPLIED' ? <div className="action-buttons">{action.resource?.kind === 'QUESTION' ? <Link className="text-button" to={'/questions/' + action.resource.id}>Открыть вопрос</Link> : action.resource?.kind === 'MEAL' || action.resource?.kind === 'WORKOUT' ? <Link className="text-button" to={(action.resource.kind === 'MEAL' ? '/nutrition' : '/workouts') + '?date=' + action.resource.date}>{action.resource.kind === 'MEAL' ? 'Открыть питание' : 'Открыть тренировку'}</Link> : <Link className="text-button" to="/me">Открыть «Обо мне»</Link>}
         {action.canUndo ? <button className="text-button" disabled={disabled} onClick={() => onUndo(action.id)}>Отменить изменение</button> : null}</div> : null}
     </section>)}
     {turn.status === 'WAITING_INPUT' ? <div className="action-input">
