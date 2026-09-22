@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 if (!['healthpal_shell_test', 'healthpal_context_test', 'healthpal_full_test'].includes(process.env.HEALTHPAL_E2E_DISPOSABLE || '')) {
-  throw new Error('E2E changes account data. Use a disposable NativeAuth/NativePersonalTestApplication fixture with HEALTHPAL_E2E_DISPOSABLE=healthpal_shell_test or healthpal_context_test.')
+  throw new Error('E2E changes account data. Use a marked disposable NativeAuth/NativePersonal/NativeJournal fixture and select healthpal_shell_test, healthpal_context_test or healthpal_full_test.')
 }
 const baseURL = process.env.HEALTHPAL_E2E_BASE_URL || 'http://127.0.0.1:18080'
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(baseURL)) throw new Error('E2E requires an explicit loopback fixture URL.')

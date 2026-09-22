@@ -83,12 +83,21 @@ public class WorkoutImportCommitService {
                 .filter(java.util.Objects::nonNull)
                 .map(java.time.LocalDateTime::toLocalDate)
                 .forEach(affectedDates::add);
+        // The fence locks the owner row before the date advisory lock. Read prior dates only
+        // after this owner lock, otherwise a concurrent import can move an entry in between.
+        LocalDate firstFence = affectedDates.stream().min(LocalDate::compareTo).orElse(null);
+        if (userDateTransactionLock != null && firstFence != null) {
+            var epoch = userDateTransactionLock.lockAndReadLifecycleEpoch(userId, firstFence);
+            if (expectedEpoch != null && epoch.filter(expectedEpoch::equals).isEmpty())
+                throw new com.fit.fitnessapp.workout.domain.WorkoutJournalFailure("NOT_FOUND");
+            if (epoch.isEmpty()) return new WorkoutImportCommitResult(List.of());
+        }
         List<LocalDate> persistedDates = persistencePort.findAffectedDates(parsed.sessions(), userId);
         if (persistedDates != null) {
             affectedDates.addAll(persistedDates);
         }
         for (LocalDate date : affectedDates.stream().distinct().sorted().toList()) {
-            if (userDateTransactionLock != null) {
+            if (userDateTransactionLock != null && !date.equals(firstFence)) {
                 var epoch = userDateTransactionLock.lockAndReadLifecycleEpoch(userId, date);
                 if (expectedEpoch != null && !epoch.filter(expectedEpoch::equals).isPresent())
                     throw new com.fit.fitnessapp.workout.domain.WorkoutJournalFailure("NOT_FOUND");

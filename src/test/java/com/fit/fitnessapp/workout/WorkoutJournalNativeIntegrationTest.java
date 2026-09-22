@@ -30,6 +30,8 @@ class WorkoutJournalNativeIntegrationTest extends AbstractPostgresIntegrationTes
             assertThat(journal.day(owner, first).knownVolumeKg()).isEqualByComparingTo("1440");
             assertThat(app.getBean(WorkoutDailyApi.class).getDailyStats(owner, first).totalVolumeKg()).isEqualTo(1440);
             assertThat(app.getBean(WorkoutWeeklyApi.class).getWeeklyStats(owner, first, second).totalVolumeKg()).isEqualTo(1440);
+            assertThat(app.getBean(com.fit.fitnessapp.workout.application.port.in.WorkoutQueryUseCase.class).getAllWorkoutSummaryByUser(owner))
+                    .singleElement().satisfies(value -> assertThat(value.getTotalVolume()).isEqualTo(1440));
             assertThat(journal.list(other, first, second)).isEmpty();
             assertThatThrownBy(() -> journal.execute(owner, UUID.randomUUID(), create)).isInstanceOf(RuntimeException.class);
             var update = new Command(UUID.randomUUID(), Action.UPDATE, receipt.targetKey(), receipt.afterRevision(), draft(second, "55"), null, null, null);
@@ -61,9 +63,10 @@ class WorkoutJournalNativeIntegrationTest extends AbstractPostgresIntegrationTes
         try {
             UUID epoch = jdbc.queryForObject("SELECT lifecycle_epoch FROM users WHERE id=?", UUID.class, owner);
             LocalDate date = LocalDate.of(2026, 9, 17);
+            jdbc.update("UPDATE users SET time_zone='Pacific/Kiritimati' WHERE id=?", owner);
             var nativeReceipt = journal.execute(owner, epoch, new Command(UUID.randomUUID(), Action.CREATE, null, null, draft(date, "60"), null, null, null));
             var importService = app.getBean(com.fit.fitnessapp.workout.application.service.WorkoutImportCommitService.class);
-            var imported = new com.fit.fitnessapp.workout.domain.WorkoutSession(5001L, date.atTime(12, 0),
+            var imported = new com.fit.fitnessapp.workout.domain.WorkoutSession(5001L, date.atTime(0, 15),
                     List.of(new com.fit.fitnessapp.workout.domain.Exercise(7001L, "Присед", List.of(new com.fit.fitnessapp.workout.domain.Set(0, 8, 60)))));
             importService.commit(List.of(imported), owner);
             var entries = journal.day(owner, date).entries();
@@ -78,6 +81,23 @@ class WorkoutJournalNativeIntegrationTest extends AbstractPostgresIntegrationTes
             assertThatThrownBy(() -> journal.execute(owner, epoch, new Command(UUID.randomUUID(), Action.UPDATE, external.key(),
                     journal.day(owner, date).entries().stream().filter(e -> !e.editable()).findFirst().orElseThrow().revision(), draft(date, "100"), null, null, null)))
                     .hasMessageContaining("READ_ONLY_SOURCE");
+        } finally { jdbc.update("DELETE FROM users WHERE id=?", owner); }
+    }
+    @Test void undoRestoresTheOriginalDayAndDuplicateRelationshipAfterMovingAnExcludedEntry() {
+        var journal = app.getBean(WorkoutJournal.class);
+        long owner = user("move-duplicate");
+        try {
+            UUID epoch = jdbc.queryForObject("SELECT lifecycle_epoch FROM users WHERE id=?", UUID.class, owner);
+            LocalDate first = LocalDate.of(2026, 9, 18), second = first.plusDays(1);
+            var original = journal.execute(owner, epoch, new Command(UUID.randomUUID(), Action.CREATE, null, null, draft(first, "60"), null, null, null));
+            var copy = journal.execute(owner, epoch, new Command(UUID.randomUUID(), Action.CREATE, null, null, draft(first, "60"), null, null, null));
+            var excluded = journal.execute(owner, epoch, new Command(UUID.randomUUID(), Action.SET_COUNTED, copy.targetKey(), copy.afterRevision(), null, false, original.targetKey(), null));
+            var moved = journal.execute(owner, epoch, new Command(UUID.randomUUID(), Action.UPDATE, copy.targetKey(), excluded.afterRevision(), draft(second, "60"), null, null, null));
+            journal.execute(owner, epoch, new Command(UUID.randomUUID(), Action.UNDO, null, null, null, null, null, moved.commandId()));
+            assertThat(journal.day(owner, second).entries()).isEmpty();
+            assertThat(journal.day(owner, first).knownVolumeKg()).isEqualByComparingTo("1440");
+            assertThat(journal.day(owner, first).entries()).filteredOn(e -> e.key().equals(copy.targetKey())).singleElement()
+                    .satisfies(e -> { assertThat(e.duplicateOf()).isEqualTo(original.targetKey()); assertThat(e.counted()).isFalse(); });
         } finally { jdbc.update("DELETE FROM users WHERE id=?", owner); }
     }
     private long user(String name) {

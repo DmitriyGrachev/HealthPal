@@ -73,6 +73,7 @@ class WorkoutImportCommitServiceTest {
         assertThat(result.changedDates()).containsExactly(first, second);
         var order = inOrder(userDateTransactionLock, persistencePort, sourceStatePort, eventPublisher);
         order.verify(userDateTransactionLock).lockAndReadLifecycleEpoch(42L, first);
+        order.verify(persistencePort).findAffectedDates(sessions, 42L);
         order.verify(userDateTransactionLock).lockAndReadLifecycleEpoch(42L, second);
         order.verify(persistencePort).saveAll(sessions, 42L);
         verify(sourceStatePort).advance(eq(42L), eq(first), eq(ChangeType.UPSERT), anyString());

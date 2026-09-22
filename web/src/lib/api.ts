@@ -22,13 +22,13 @@ async function request<T>(path: string, method = 'GET', body?: unknown, quietAut
       await csrfLoading
     }
     if (csrf) headers[csrf.headerName] = csrf.token
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json'
   }
   let response: Response
   try {
     response = await fetch('/web-api' + path, {
       method, headers, credentials: 'same-origin', cache: 'no-store',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(writing ? writeTimeout : readTimeout),
     })
   } catch {
@@ -58,6 +58,12 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>(path, 'PATCH', body),
 }
 const messages: Record<string, string> = {
+  INVALID_WORKOUT: 'Проверь тренировку: нужен хотя бы один подход или кардио с длительностью.',
+  FUTURE_WORKOUT: 'В журнале учитываются выполненные тренировки. Выбери сегодня или прошедший день.',
+  READ_ONLY_SOURCE: 'Содержание этой записи меняется в Jefit. Здесь можно изменить её учёт.',
+  INVALID_DUPLICATE: 'Выбери другую учитываемую запись того же дня.',
+  INVALID_IMPORT_FILE: 'Выбери непустой файл Jefit CSV размером до 1 МБ.',
+  PERIOD_TOO_LARGE: 'Слишком много записей. Выбери меньший период.',
   INVALID_REVIEW_TIME: 'Это местное время недоступно или смещение ему не соответствует. Выбери другое время.',
   AMBIGUOUS_REVIEW_TIME: 'Этот час встречается дважды. Укажи нужное смещение UTC.',
   REVIEW_TIME_PASSED: 'Выбранное время уже прошло. Назначь новую дату или время.',

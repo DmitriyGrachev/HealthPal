@@ -1,0 +1,40 @@
+.workout-page > .text-button { margin-bottom: 20px; }
+.workout-date { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin: 28px 0; }
+.workout-date label { max-width: 200px; }
+.workout-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 24px; background: var(--soft); border-radius: var(--radius); margin: 24px 0; }
+.workout-totals > div { display: flex; flex-direction: column; gap: 4px; }
+.workout-totals strong { font-size: 26px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
+.workout-totals small { font-size: 15px; font-weight: 400; }
+.workout-totals span { font-size: 13px; color: var(--muted); }
+.workout-list { display: grid; gap: 18px; margin-top: 20px; }
+.workout-card { overflow-wrap: anywhere; }
+.workout-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.workout-row > label, .workout-row > div { flex: 1; min-width: 0; }
+.workout-badge { border-radius: 8px; padding: 4px 9px; background: var(--soft); font-size: 12px; white-space: nowrap; }
+.workout-excluded { border-style: dashed; }
+.workout-excluded .workout-badge { background: #f1f2f0; color: var(--muted); }
+.workout-detail { margin: 18px 0; }
+.workout-detail p { color: var(--muted); }
+.workout-note { white-space: pre-wrap; margin-bottom: 12px; }
+.workout-card details { margin-top: 12px; }
+.workout-import { margin-top: 28px; }
+.workout-import > summary { font-weight: 600; }
+.workout-import .form-stack { margin-top: 20px; }
+.workout-import input[type=file] { font-size: 14px; }
+.workout-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; }
+.workout-exercise { padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+.workout-set { display: grid; grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 10px; align-items: end; margin: 12px 0; }
+.workout-set label { font-size: 12px; }
+.workout-set > span { padding-bottom: 12px; }
+.workout-set button { justify-content: center; }
+.workout-feedback, .workout-duplicate { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 14px 0; }
+.workout-duplicate label { flex: 1; min-width: 160px; }
+.workout-editor { margin-top: 16px; }
+@media (max-width: 600px) {
+  .workout-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 20px; }
+  .workout-row { align-items: flex-start; flex-wrap: wrap; }
+  .workout-card { padding: 20px; }
+  .workout-exercise { padding: 12px; }
+  .workout-set { gap: 6px; }
+  .workout-set input { padding: 8px; }
+}

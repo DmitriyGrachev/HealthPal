@@ -86,7 +86,7 @@ public class WorkoutJournalService implements WorkoutJournal, WorkoutJournalDayQ
                     old.before() == null || restore.deleted(), restore.draft(), null));
         }
         Selection restoreSelection = old.before() == null ? Selection.initial() : old.before().selection();
-        if (restoreSelection.duplicateOf() != null) validateDuplicate(owner, current, restoreSelection.counted(), restoreSelection.duplicateOf());
+        if (restoreSelection.duplicateOf() != null) validateDuplicate(owner, state(owner, key), restoreSelection.counted(), restoreSelection.duplicateOf());
         repository.saveSelection(owner, key, new Selection(current.selection().version() + 1, restoreSelection.counted(), restoreSelection.duplicateOf()));
         return finish(owner, command, fingerprint, current, key, dates, false);
     }
@@ -129,6 +129,12 @@ public class WorkoutJournalService implements WorkoutJournal, WorkoutJournalDayQ
     public List<Entry> list(Long owner, LocalDate from, LocalDate to) {
         if (from == null || to == null || to.isBefore(from) || ChronoUnit.DAYS.between(from, to) > 365) fail("INVALID_PERIOD");
         return repository.contents(owner, from, to).stream().map(content -> view(owner, content)).toList();
+    }
+
+    @Override @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<Entry> history(Long owner) {
+        return repository.contents(owner, LocalDate.of(1900, 1, 1), LocalDate.of(9999, 12, 31))
+                .stream().map(content -> view(owner, content)).toList();
     }
 
     @Override @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

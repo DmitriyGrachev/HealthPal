@@ -26,5 +26,7 @@ public interface WorkoutJournal {
     Receipt execute(Long owner, UUID epoch, Command command);
     Optional<Receipt> receipt(Long owner, UUID commandId);
     List<Entry> list(Long owner, LocalDate from, LocalDate to);
+    /** Bounded legacy history: throws rather than silently truncating more than 2000 entries. */
+    List<Entry> history(Long owner);
     Day day(Long owner, LocalDate date);
 }

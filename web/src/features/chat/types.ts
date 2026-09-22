@@ -21,6 +21,6 @@ export const currentScope: ChatScope = { scope: 'NOW', fromDate: null, toDate: n
 export function isRunning(turn: Turn) { return turn.status === 'QUEUED' || turn.status === 'RUNNING' }
 export function isActive(turn: Turn) { return isRunning(turn) || turn.status === 'WAITING_INPUT' }
 export function clearChatDrafts() {
-  try { for (const key of Object.keys(sessionStorage)) if (key.startsWith('healthpal.chat.v1.') || key.startsWith('healthpal.questions.v1.')) sessionStorage.removeItem(key) }
+  try { for (const key of Object.keys(sessionStorage)) if (key.startsWith('healthpal.chat.v1.') || key.startsWith('healthpal.questions.v1.') || key.startsWith('healthpal.workouts.v1.')) sessionStorage.removeItem(key) }
   catch { /* Storage can be unavailable; logout must still complete. */ }
 }

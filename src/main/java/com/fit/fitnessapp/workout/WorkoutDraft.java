@@ -7,12 +7,17 @@ import java.util.List;
 /** Typed content shared by the journal form and conversational commands. */
 public record WorkoutDraft(LocalDate date, String title, String note,
                            List<Exercise> exercises, List<Cardio> cardio) {
-    public record Exercise(String name, List<StrengthSet> sets) {}
+    @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String name, Object value) { invalid(); }
+    public record Exercise(String name, List<StrengthSet> sets) {
+        @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String name, Object value) { invalid(); }
+    }
     public record StrengthSet(int reps, BigDecimal weightKg) {
         public StrengthSet { weightKg = number(weightKg); }
+        @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String name, Object value) { invalid(); }
     }
     public record Cardio(String name, int durationSeconds, BigDecimal distance, String distanceUnit) {
         public Cardio { distance = number(distance); }
+        @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String name, Object value) { invalid(); }
     }
     private static BigDecimal number(BigDecimal value) {
         return value == null ? null : new BigDecimal(value.stripTrailingZeros().toPlainString());
