@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api, errorMessage } from '../../lib/api'
 import { format, type Confirmation, type Preview } from './types'
 const header = 'date,source,external_id,meal,name,quantity,unit,basis_quantity,basis_unit,basis_weight_g,unit_weight_g,kcal,protein_g,fat_g,carbs_g,number_source,note'
-export function NutritionImport({ blocked, onConfirm }: { blocked: boolean; onConfirm: (value: Confirmation) => Promise<void> }) {
+export function NutritionImport({ blocked, onConfirm, open }: { blocked: boolean; onConfirm: (value: Confirmation) => Promise<void>; open?: boolean }) {
   const [csv, setCsv] = useState(''), [preview, setPreview] = useState<Preview>(), [error, setError] = useState(''), [loading, setLoading] = useState(false)
   const [mode, setMode] = useState<'ADD' | 'REPLACE' | ''>(''), [replacement, setReplacement] = useState('')
   async function inspect() {
@@ -10,7 +10,7 @@ export function NutritionImport({ blocked, onConfirm }: { blocked: boolean; onCo
     try { const result = await api.post<Preview>('/nutrition/imports/preview', { csv }); setPreview(result); setMode(result.needsDecision ? '' : 'ADD'); setReplacement('') }
     catch (e) { setError(errorMessage(e)) } finally { setLoading(false) }
   }
-  return <details className="panel nutrition-import"><summary>Импорт своего CSV</summary><div className="form-stack">
+  return <details className="panel nutrition-import" open={open || undefined}><summary>Импорт своего CSV</summary><div className="form-stack">
     <p className="muted">Контракт HealthPal CSV v1 для собственных записей. Одна строка — один продукт и отдельная запись. Файл FatSecret здесь не сохраняется.</p>
     <a className="text-button" download="healthpal-nutrition.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent(header + '\n')}>Скачать заголовки CSV</a>
     <label>Файл питания CSV<input type="file" accept=".csv,text/csv" disabled={blocked || loading} onChange={async e => {

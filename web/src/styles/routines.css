@@ -1,0 +1,7 @@
+.shortcuts-panel { margin: 1.25rem 0; }
+.shortcuts-panel > .form-stack { margin-top: 1rem; }
+.shortcut-row { padding: .8rem 0; border-bottom: 1px solid var(--border, #e1e8e2); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; overflow-wrap: anywhere; }
+.journal-today { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1.3rem 0; }
+.journal-today p { margin: .6rem 0; }
+.journal-today .actions { margin-top: 1rem; }
+@media(max-width: 600px) { .journal-today { grid-template-columns: 1fr; } }

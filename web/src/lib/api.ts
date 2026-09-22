@@ -58,6 +58,8 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>(path, 'PATCH', body),
 }
 const messages: Record<string, string> = {
+  INVALID_TEMPLATE: 'Проверь имя и состав шаблона. Нужна заполненная еда или тренировка.',
+  SHORTCUT_LIMIT: 'Можно сохранить до 100 шаблонов и до 100 избранных продуктов. Удали ненужные.',
   FATSECRET_DISABLED: 'Подключение FatSecret выключено в настройках локального запуска.',
   FATSECRET_NOT_CONNECTED: 'Сначала подключи аккаунт FatSecret.',
   FATSECRET_UNAVAILABLE: 'FatSecret сейчас не отвечает. Попробуй прочитать день позже.',

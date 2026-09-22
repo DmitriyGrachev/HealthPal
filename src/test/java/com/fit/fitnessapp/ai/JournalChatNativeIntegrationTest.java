@@ -43,6 +43,8 @@ class JournalChatNativeIntegrationTest extends AbstractPostgresIntegrationTest {
             var request=new PersonalContextRequest(owner,ContextPurpose.PERSONAL_CHAT,PersonalContextRequest.Scope.PERIOD,date,date,null,false);
             var prepared=contexts.prepare(request,16000);
             assertThat(prepared.manifest().sources()).anyMatch(s->s.kind().equals("JOURNAL_DAY"));
+            for(var source:prepared.manifest().sources())if(source.kind().startsWith("JOURNAL_") || source.kind().equals("FOOD_CATALOG"))
+                assertThat(((Map<?,?>)contexts.source(owner,prepared.manifest(),source.alias())).get("changed")).isEqualTo(false);
             assertThat(ChatJson.write(prepared.data())).contains("Йогурт").doesNotContain("accessToken","food_entries");
             var context=new ChatToolContext(new PreparedConversationContext(UUID.randomUUID(),prepared.manifest(),List.of(),"",ChatJson.write(Map.of("canonical",prepared.data())),false),Map.of(),List.of(),"Запиши 2026-09-18 завтрак йогурт 150 г",UUID.randomUUID());
             UUID id=UUID.randomUUID();

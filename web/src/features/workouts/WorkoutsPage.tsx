@@ -11,6 +11,8 @@ import { WorkoutEditor } from './WorkoutEditor'
 import { useWorkoutCommand } from './useWorkoutCommand'
 import { number, todayIn, type ImportResult, type WorkoutCommand, type WorkoutDay, type WorkoutDraft, type WorkoutEntry, type WorkoutReceipt } from './types'
 import '../../styles/workouts.css'
+import { useShortcuts } from '../routines/useShortcuts'
+import { ShortcutsPanel, ShortcutStatus, SaveTemplateDialog } from '../routines/ShortcutsPanel'
 
 const blank = (date: string): WorkoutDraft => ({ date, title: 'Тренировка', note: null, exercises: [{ name: '', sets: [{ reps: 8, weightKg: null }] }], cardio: [] })
 function shift(date: string, days: number) { const value = new Date(date + 'T12:00:00Z'); value.setUTCDate(value.getUTCDate() + days); return value.toISOString().slice(0, 10) }
@@ -23,7 +25,8 @@ function Journal({ zone }: { zone: string }) {
   const today = todayIn(zone), [date, setDate] = useState(() => journalDate(params.get('date'), today))
   const [day, setDay] = useState<WorkoutDay>(), [loadError, setLoadError] = useState('')
   const generation = useRef(0), command = useWorkoutCommand()
-  const [editor, setEditor] = useState<{ draft: WorkoutDraft; entry?: WorkoutEntry }>()
+  const [editor, setEditor] = useState<{ draft: WorkoutDraft; entry?: WorkoutEntry } | undefined>(() => params.get('action') === 'add' ? { draft: blank(date) } : undefined)
+  const shortcuts = useShortcuts(), [template, setTemplate] = useState<WorkoutDraft>()
   const [deleting, setDeleting] = useState<WorkoutEntry>(), [receipt, setReceipt] = useState<WorkoutReceipt>()
   const [file, setFile] = useState<File>(), [importing, setImporting] = useState(false), importRunning = useRef(false)
   const [importResult, setImportResult] = useState<ImportResult>(), [importError, setImportError] = useState('')
@@ -34,12 +37,12 @@ function Journal({ zone }: { zone: string }) {
   }, [date])
   useEffect(() => { void refresh(); return () => { generation.current++ } }, [refresh])
   usePersonalRefresh(refresh)
-  const blocked = command.busy || Boolean(command.pending) || importing
-  async function saved(result: WorkoutReceipt | undefined) {
+  const blocked = command.busy || Boolean(command.pending) || importing || shortcuts.busy || Boolean(shortcuts.pending)
+  async function saved(result: WorkoutReceipt | undefined, savedDate?: string) {
     if (!result) { await refresh(); return }
-    setReceipt(result); setEditor(undefined); setDeleting(undefined); await refresh()
+    setReceipt(result); setEditor(undefined); setDeleting(undefined); if (savedDate) setDate(savedDate); await refresh()
   }
-  async function submit(body: WorkoutCommand) { await saved(await command.submit(body)) }
+  async function submit(body: WorkoutCommand) { await saved(await command.submit(body), body.draft?.date) }
   function close() { if (!command.busy) { setEditor(undefined); setDeleting(undefined) } }
   async function importFile() {
     if (!file || importRunning.current || blocked) return
@@ -52,7 +55,7 @@ function Journal({ zone }: { zone: string }) {
   const feedback = <>{command.error ? <p className="request-status error" role="alert">{command.error}</p> : null}
     {command.pending ? <div className="request-status" role="status"><p>Сохранение пока не подтверждено. Проверка повторит ту же команду без создания дубля.</p>
       <button className="button" disabled={command.busy} onClick={() => void savedFromRetry()}>Проверить сохранение</button></div> : null}</>
-  async function savedFromRetry() { await saved(await command.retry()) }
+  async function savedFromRetry() { const savedDate = command.pending?.draft?.date; await saved(await command.retry(), savedDate) }
   const visible = day?.date === date ? day : undefined
   const currentEntry = editor?.entry ? visible?.entries.find(e => e.key === editor.entry!.key) ?? editor.entry : undefined
   return <section className="page workout-page">
@@ -63,6 +66,7 @@ function Journal({ zone }: { zone: string }) {
       <label>День журнала<input type="date" min="1900-01-01" max="9999-12-30" value={date} onChange={e => { if (e.target.value && e.target.validity.valid) setDate(e.target.value) }} /></label>
       <button className="button" aria-label="Следующий день" onClick={() => setDate(shift(date, 1))}>→</button><button className="text-button" onClick={() => setDate(today)}>Сегодня</button></div>
     {!editor && !deleting ? feedback : null}
+    {!template ? <ShortcutStatus value={shortcuts} /> : null}
     {receipt ? <div className="request-status workout-feedback" role="status"><span>{receipt.action === 'UNDO' ? 'Изменение отменено.' : 'Изменение сохранено.'}</span>
       {receipt.undoable ? <button className="text-button" disabled={blocked} onClick={() => void submit({ action: 'UNDO', undoCommandId: receipt.commandId })}>Отменить изменение</button> : null}</div> : null}
     {loadError ? <div className="request-status error" role="alert"><p>{loadError}</p><button className="text-button" onClick={() => void refresh()}>Повторить загрузку</button></div> : null}
@@ -74,15 +78,17 @@ function Journal({ zone }: { zone: string }) {
       {!visible.entries.length ? <div className="context-empty"><Dumbbell aria-hidden="true" /><h2>В этот день записей пока нет</h2><p className="muted">Добавь выполненную тренировку или загрузи историю из Jefit.</p></div> :
         <div className="workout-list">{visible.entries.map(entry => <WorkoutCard key={entry.key} entry={entry} entries={visible.entries} disabled={blocked || Boolean(loadError)}
           onEdit={() => setEditor({ draft: entry.draft, entry })} onRepeat={() => setEditor({ draft: { ...structuredClone(entry.draft), date }, entry: undefined })}
-          onDelete={() => setDeleting(entry)} onCount={(counted, duplicateOf) => void submit({ action: 'SET_COUNTED', targetKey: entry.key, expectedRevision: entry.revision, counted, duplicateOf })} />)}</div>}
+          onTemplate={() => setTemplate(entry.draft)} onDelete={() => setDeleting(entry)} onCount={(counted, duplicateOf) => void submit({ action: 'SET_COUNTED', targetKey: entry.key, expectedRevision: entry.revision, counted, duplicateOf })} />)}</div>}
     </>}
-    <details className="panel workout-import"><summary>Импорт из Jefit</summary><div className="form-stack"><p className="muted">Выбери CSV-экспорт. Повторная загрузка обновляет известные записи; отсутствие строки в файле ничего не удаляет.</p>
+    <ShortcutsPanel value={shortcuts} kind="workout" today={today} open={params.get('action') === 'repeat'} onApply={value => { if (value.workout) setEditor({ draft: value.workout }) }} />
+    <details className="panel workout-import" open={params.get('action') === 'import' || undefined}><summary>Импорт из Jefit</summary><div className="form-stack"><p className="muted">Выбери CSV-экспорт. Повторная загрузка обновляет известные записи; отсутствие строки в файле ничего не удаляет.</p>
       <label>Файл Jefit CSV<input type="file" accept=".csv,text/csv" disabled={blocked} onChange={e => { setFile(e.target.files?.[0]); setImportResult(undefined); setImportError('') }} /></label>
       <button className="button" disabled={!file || blocked} onClick={() => void importFile()}>{importing ? 'Импортируем…' : 'Импортировать Jefit'}</button>
       {importError ? <p className="request-status error" role="alert">{importError} Файл можно загрузить повторно.</p> : null}
       {importResult ? <div role="status"><p>Обработано: {importResult.importedCount}. Изменено: {importResult.changedCount}. Пропущено: {importResult.skippedCount}.</p>
         {importResult.warnings.length ? <ul>{importResult.warnings.map((w, i) => <li key={i}>{w.section}, строка {w.lineNumber}: {w.reason}</li>)}</ul> : <p className="muted">Импорт завершён без предупреждений.</p>}</div> : null}
     </div></details>
+    {template ? <SaveTemplateDialog value={shortcuts} workout={template} onClose={() => setTemplate(undefined)} /> : null}
     {editor ? <ContextDialog title={editor.entry ? 'Изменить тренировку' : 'Добавить тренировку'} onClose={close}>{feedback}
       <WorkoutEditor initial={currentEntry?.draft || editor.draft} entry={currentEntry} busy={blocked} onClose={close} onSave={async (draft, revision) => {
         await submit({ action: editor.entry ? 'UPDATE' : 'CREATE', ...(editor.entry ? { targetKey: editor.entry.key, expectedRevision: revision } : {}), draft })
@@ -92,8 +98,8 @@ function Journal({ zone }: { zone: string }) {
   </section>
 }
 
-function WorkoutCard({ entry, entries, disabled, onEdit, onRepeat, onDelete, onCount }: {
-  entry: WorkoutEntry; entries: WorkoutEntry[]; disabled: boolean; onEdit: () => void; onRepeat: () => void; onDelete: () => void; onCount: (counted: boolean, duplicateOf?: string | null) => void
+function WorkoutCard({ entry, entries, disabled, onEdit, onRepeat, onDelete, onCount, onTemplate }: {
+  entry: WorkoutEntry; entries: WorkoutEntry[]; disabled: boolean; onEdit: () => void; onRepeat: () => void; onTemplate: () => void; onDelete: () => void; onCount: (counted: boolean, duplicateOf?: string | null) => void
 }) {
   const others = entries.filter(e => e.key !== entry.key && e.counted), [duplicate, setDuplicate] = useState('')
   const linked = entries.find(e => e.key === entry.duplicateOf)
@@ -104,7 +110,7 @@ function WorkoutCard({ entry, entries, disabled, onEdit, onRepeat, onDelete, onC
     {entry.reportedCalories != null ? <p className="muted">{number(entry.reportedCalories)} ккал по данным Jefit</p> : null}
     {entry.draft.note ? <p className="workout-note">{entry.draft.note}</p> : null}
     {entry.duplicateOf ? <p className="muted">Отмечена дублем: {linked?.draft.title || 'связанная запись недоступна в этом дне'}.</p> : null}
-    <div className="actions"><button className="text-button" disabled={disabled} onClick={onRepeat}>Повторить</button>
+    <div className="actions"><button className="text-button" disabled={disabled} onClick={onRepeat}>Повторить</button><button className="text-button" disabled={disabled} onClick={onTemplate}>Сохранить шаблон</button>
       {entry.editable ? <><button className="text-button" disabled={disabled} onClick={onEdit}>Изменить</button><button className="text-button danger" disabled={disabled} onClick={onDelete}>Удалить</button></> : null}
       <button className="text-button" disabled={disabled} onClick={() => onCount(!entry.counted, null)}>{entry.counted ? 'Не учитывать' : 'Учитывать'}</button></div>
     {others.length ? <details><summary>Это дубль другой записи</summary><div className="workout-duplicate"><label>Учитываемая запись<select value={duplicate} onChange={e => setDuplicate(e.target.value)}><option value="">Выбери тренировку</option>{others.map(e => <option key={e.key} value={e.key}>{e.draft.title} · {e.editable ? 'HealthPal' : 'Jefit'}</option>)}</select></label>

@@ -29,7 +29,7 @@ export function WorkoutEditor({ initial, entry, busy, onSave, onClose }: {
   async function submit(event: FormEvent) { event.preventDefault(); await onSave(draft, form.revision) }
   const stale = Boolean(entry && form.revision !== entry.revision)
   return <form className="form-stack workout-editor" onSubmit={e => void submit(e)}>
-    {!entry ? <p className="field-help">Незавершённый ввод сохраняется в этой вкладке. <button type="button" className="text-button" disabled={busy} onClick={fresh}>Начать новый черновик</button></p> : null}
+    {!entry ? <p className="field-help">Незавершённый ввод сохраняется в этой вкладке. Если здесь прежний черновик, кнопка ниже заменит его выбранной записью или шаблоном. <button type="button" className="text-button" disabled={busy} onClick={fresh}>Начать новый черновик</button></p> : null}
     {stale ? <div className="request-status"><p>Запись изменилась после начала черновика. Сверь её перед сохранением.</p>
       <button className="button" type="button" onClick={fresh}>Загрузить актуальную запись</button></div> : null}
     <fieldset className="form-stack" disabled={busy}>

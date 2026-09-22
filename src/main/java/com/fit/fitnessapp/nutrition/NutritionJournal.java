@@ -26,5 +26,6 @@ public interface NutritionJournal {
     List<Meal> meals(Long owner, LocalDate from, LocalDate to);
     Meal meal(Long owner, UUID id);
     List<Food> foods(Long owner, String search);
+    Optional<Food> food(Long owner, UUID id);
     List<Source> sources(Long owner, LocalDate from, LocalDate to);
 }

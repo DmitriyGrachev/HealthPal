@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useNutritionStorageKey } from './useNutritionCommand'
 import { FoodFields, UnitOptions } from './FoodEditor'
 import { emptyLine, format, unitNames, numberSources, type MealDraft, type MealLine, type Meal, type Food, type Unit } from './types'
-export function MealEditor({ initial, meal, foods, busy, onSave, onClose }: {
-  initial: MealDraft; meal?: Meal; foods: Food[]; busy: boolean; onSave: (value: MealDraft, version?: number) => Promise<void>; onClose: () => void
+export function MealEditor({ initial, meal, foods, favoriteIds = [], busy, onSave, onClose }: {
+  initial: MealDraft; meal?: Meal; foods: Food[]; favoriteIds?: string[]; busy: boolean; onSave: (value: MealDraft, version?: number) => Promise<void>; onClose: () => void
 }) {
   const key = useNutritionStorageKey() + '.draft.meal.' + (meal?.id || 'new')
   const fresh = () => ({ draft: structuredClone(initial), version: meal?.version })
@@ -14,13 +14,13 @@ export function MealEditor({ initial, meal, foods, busy, onSave, onClose }: {
   function reset() { setForm(fresh()); try { sessionStorage.removeItem(key) } catch { /* Optional storage. */ } }
   return <form className="form-stack meal-editor" onSubmit={e => { e.preventDefault(); void onSave(draft, form.version) }}>
     {stale ? <div className="request-status"><p>Приём пищи уже изменился. Твой черновик сохранён.</p><button className="text-button" type="button" onClick={reset}>Загрузить актуальную запись</button></div> : null}
-    {!meal ? <p className="field-help">Незавершённый ввод сохраняется в этой вкладке. <button className="text-button" type="button" disabled={busy} onClick={reset}>Начать новый черновик</button></p> : null}
+    {!meal ? <p className="field-help">Незавершённый ввод сохраняется в этой вкладке. Если здесь прежний черновик, кнопка ниже заменит его выбранной записью или шаблоном. <button className="text-button" type="button" disabled={busy} onClick={reset}>Начать новый черновик</button></p> : null}
     <fieldset className="form-stack" disabled={busy}>
       <div className="nutrition-fields"><label>Дата приёма пищи<input type="date" required value={draft.date} onChange={e => change({ ...draft, date: e.target.value })} /></label>
         <label>Название приёма пищи<input required maxLength={160} value={draft.title} onChange={e => change({ ...draft, title: e.target.value })} /></label></div>
       {draft.lines.map((l, index) => <section className="meal-line-editor form-stack" key={index}>
         <label>Из моих продуктов {index + 1}<select value="" onChange={e => { const selected = foods.find(f => f.id === e.target.value); if (selected) line(index, { food: structuredClone(selected.spec), quantity: selected.spec.basisQuantity, unit: selected.spec.basisUnit, unitWeightGrams: null }) }}>
-          <option value="">Выбрать продукт или ввести свой</option>{foods.map(f => <option key={f.id} value={f.id}>{f.spec.name}</option>)}</select></label>
+          <option value="">Избранные, затем недавние продукты</option>{foods.map(f => <option key={f.id} value={f.id}>{favoriteIds.includes(f.id) ? '★ ' : ''}{f.spec.name}</option>)}</select></label>
         <label>Продукт {index + 1}<input required maxLength={250} value={l.food.name} onChange={e => line(index, { food: { ...l.food, name: e.target.value } })} /></label>
         <div className="nutrition-fields"><label>Количество {index + 1}<input type="number" required min={0.001} max={100000} step="0.001" value={l.quantity} onChange={e => line(index, { quantity: Number(e.target.value) })} /></label>
           <label>Единица порции {index + 1}<select value={l.unit} onChange={e => line(index, { unit: e.target.value as Unit, unitWeightGrams: null })}><UnitOptions /></select></label></div>

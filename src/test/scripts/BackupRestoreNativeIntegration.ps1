@@ -3,15 +3,26 @@ param(
     [Parameter(Mandatory)][string]$SourceConfigPath,
     [Parameter(Mandatory)][string]$TargetConfigPath,
     [Parameter(Mandatory)][string]$ArtifactsDirectory,
-    [Parameter(Mandatory)][string]$PostgresBin
+    [Parameter(Mandatory)][string]$PostgresBin,
+    [switch]$JournalCoverage
 )
 # Requires two explicitly prepared disposable PostgreSQL 16 databases and a stopped application.
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
 . (Join-Path $repo 'scripts/local-common.ps1')
 $source=Get-HealthPalTarget (Get-HealthPalConfig $SourceConfigPath)
 $target=Get-HealthPalTarget (Get-HealthPalConfig $TargetConfigPath)
-if($source.Host -ne '127.0.0.1' -or $target.Host -ne '127.0.0.1' -or $source.Name -ne 'healthpal_ops_source' -or $target.Name -ne 'healthpal_ops_restored') {
+$expectedSource=if($JournalCoverage){'healthpal_ops_source_13'}else{'healthpal_ops_source'}
+$expectedTarget=if($JournalCoverage){'healthpal_ops_restored_13'}else{'healthpal_ops_restored'}
+if($source.Host -ne '127.0.0.1' -or $target.Host -ne '127.0.0.1' -or $source.Name -ne $expectedSource -or $target.Name -ne $expectedTarget) {
     throw 'Only the explicitly named disposable operations fixtures are accepted.'
+}
+if($JournalCoverage) {
+    foreach($database in @($source,$target)) {
+        if((Get-HealthPalScalar $database "SELECT shobj_description(oid,'pg_database') FROM pg_database WHERE datname=current_database()" $PostgresBin) -ne 'healthpal-disposable-operations-test'){throw 'Unmarked journal operations fixture'}
+    }
+    foreach($table in @('workout_journal_entry','workout_journal_selection','workout_journal_operation','nutrition_journal_meal','nutrition_journal_food','nutrition_journal_day','nutrition_journal_import','nutrition_journal_command','nutrition_external_selection','nutrition_connector_state','journal_template','journal_favorite_food','journal_shortcut_command','investigation_reviews','investigation_decisions','investigation_context_links')) {
+        if([long](Get-HealthPalScalar $source "SELECT count(*) FROM $table" $PostgresBin) -lt 1){throw "Missing journal fixture coverage: $table"}
+    }
 }
 Assert-HealthPalExternalPath $ArtifactsDirectory
 function Expect-Failure([scriptblock]$Action,[string]$Code) {

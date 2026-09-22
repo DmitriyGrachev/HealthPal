@@ -148,6 +148,9 @@ public class NutritionJournalService implements NutritionJournal {
         if (search != null && search.length() > 100) fail("INVALID_NUTRITION");
         return repository.foods(owner, search == null ? "" : search.trim()).stream().map(f -> new Food(f.id(), f.version(), f.spec())).toList();
     }
+    @Override @Transactional(readOnly = true) public Optional<Food> food(Long owner, UUID id) {
+        return repository.food(owner,id).filter(f -> !f.deleted()).map(f -> new Food(f.id(),f.version(),f.spec()));
+    }
     @Override @Transactional(readOnly = true) public List<Source> sources(Long owner, LocalDate from, LocalDate to) {
         period(from, to); return repository.days(owner, from, to).stream().map(d -> new Source(d.date(), d.version(), d.present(), d.hash(), d.epoch(), d.updatedAt())).toList();
     }
