@@ -3,13 +3,13 @@ import { useSession } from '../../app/SessionProvider'
 import { ReferencePicker } from './ContextReferences'
 import { useQuestionCommand, useQuestionDraft } from './useQuestionCommand'
 import type { ContextReference, QuestionDetails, Receipt } from './types'
-export function QuestionEditor({ details, initialText = '', conversationId, onSaved, onCancel }: {
-  details?: QuestionDetails; initialText?: string; conversationId?: string; onSaved: (receipt: Receipt) => void; onCancel: () => void
+export function QuestionEditor({ details, initialText = '', conversationId, initialReferences = [], draftScope, onSaved, onCancel }: {
+  details?: QuestionDetails; initialText?: string; conversationId?: string; initialReferences?: ContextReference[]; draftScope?: string; onSaved: (receipt: Receipt) => void; onCancel: () => void
 }) {
   const { settings } = useSession()
-  const scope = details ? 'edit.' + details.question.id : 'new.' + (conversationId || 'manual')
+  const scope = details ? 'edit.' + details.question.id : 'new.' + (draftScope || conversationId || 'manual')
   const { draft, setDraft, clear } = useQuestionDraft(scope, { title: details?.question.title || initialText.slice(0, 160),
-    problemStatement: details?.question.problemStatement || initialText, references: details?.references.map(r => r.reference) || [] as ContextReference[], expectedVersion: details?.question.version ?? 0 })
+    problemStatement: details?.question.problemStatement || initialText, references: details?.references.map(r => r.reference) || initialReferences, expectedVersion: details?.question.version ?? 0 })
   const command = useQuestionCommand(scope)
   const [committed, setCommitted] = useState(false)
   function saved(receipt?: Receipt) { if (receipt) { setCommitted(true); clear(); onSaved(receipt) } }

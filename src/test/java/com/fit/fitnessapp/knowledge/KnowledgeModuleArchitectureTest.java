@@ -19,7 +19,7 @@ class KnowledgeModuleArchitectureTest {
         assertThat(knowledge.getAllowedDependencies(modules).stream()
                 .map(Object::toString)
                 .map(value -> value.replace(" ", ""))
-                .toList()).containsExactlyInAnyOrder("api::lifecycle", "auth::current-user", "auth::personal-read", "nutrition::profile-read", "experiment::query-api", "experiment::api", "job");
+                .toList()).containsExactlyInAnyOrder("api::lifecycle", "api::journal-overview", "auth::current-user", "auth::personal-read", "nutrition::profile-read", "experiment::query-api", "experiment::api", "job");
         assertThat(knowledge.getDirectDependencies(modules).stream()
                 .map(dependency -> dependency.getTargetModule().getIdentifier().toString())
                 .distinct()

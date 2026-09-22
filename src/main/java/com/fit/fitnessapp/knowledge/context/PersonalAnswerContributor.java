@@ -5,5 +5,5 @@ public interface PersonalAnswerContributor {
     record Item(String kind, long id, long version, Map<String,Object> data) {}
     List<Item> items(PersonalContextRequest request, String timeZone);
     boolean supports(String kind);
-    Item current(Long owner, PersonalAnswerManifest.Source source);
+    Item current(Long owner, PersonalAnswerManifest manifest, PersonalAnswerManifest.Source source);
 }

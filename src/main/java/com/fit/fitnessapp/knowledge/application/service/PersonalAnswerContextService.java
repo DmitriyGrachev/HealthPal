@@ -66,7 +66,7 @@ public class PersonalAnswerContextService implements PersonalAnswerContext {
         }
         int extraIndex=0;
         for(var contributor:contributors)for(var extra:contributor.items(request,snapshot.timeZone())){
-            String alias="J"+(extraIndex+1);var item=new LinkedHashMap<String,Object>(extra.data());item.put("alias",alias);item.put("kind",extra.kind());
+            String alias="J"+(extraIndex+1);var item=new TreeMap<String,Object>(extra.data());item.put("alias",alias);item.put("kind",extra.kind());
             int cost=size(item);if(cost>remaining || refs.size()>=64){omitted=true;continue;}
             remaining-=cost;extraIndex++;data.add(item);
             refs.add(new PersonalAnswerManifest.Source(alias,extra.kind(),null,null,extra.id(),0,extra.version(),hash(item),hash(item)));
@@ -103,7 +103,7 @@ public class PersonalAnswerContextService implements PersonalAnswerContext {
             return Map.of("kind","QUESTION","question",question,"changed",question.version()!=ref.version());
         }
         for(var contributor:contributors)if(contributor.supports(ref.kind())){
-            var current=contributor.current(owner,ref);var item=new LinkedHashMap<String,Object>(current.data());item.put("alias",ref.alias());item.put("kind",current.kind());
+            var current=contributor.current(owner,manifest,ref);var item=new TreeMap<String,Object>(current.data());item.put("alias",ref.alias());item.put("kind",current.kind());
             return Map.of("kind",ref.kind(),"data",current.data(),"changed",!hash(item).equals(ref.projectionHash()));
         }
         var goal=goals.all(owner).stream().filter(g->g.id().equals(ref.id())).findFirst()

@@ -93,7 +93,7 @@ public class ExperimentUserDataLifecycleParticipant implements UserDataLifecycle
 
     @Override
     public int exportSchemaVersion() {
-        return 5;
+        return 6;
     }
 
     @Override

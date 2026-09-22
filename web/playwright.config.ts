@@ -8,6 +8,6 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(baseURL)) throw new Error('E2E requires 
 
 export default defineConfig({
   testDir: './e2e', fullyParallel: false, workers: 1, retries: 0,
-  testMatch: process.env.HEALTHPAL_E2E_DISPOSABLE === 'healthpal_full_test' ? ['**/workouts.spec.ts', '**/nutrition.spec.ts', '**/fatsecret.spec.ts', '**/journal-chat.spec.ts'] : process.env.HEALTHPAL_E2E_DISPOSABLE === 'healthpal_context_test' ? ['**/personal-context.spec.ts', '**/conversation.spec.ts', '**/chat-actions.spec.ts', '**/questions.spec.ts', '**/reviews.spec.ts'] : '**/local-shell.spec.ts',
+  testMatch: process.env.HEALTHPAL_E2E_DISPOSABLE === 'healthpal_full_test' ? ['**/workouts.spec.ts', '**/nutrition.spec.ts', '**/fatsecret.spec.ts', '**/journal-chat.spec.ts', '**/overview.spec.ts'] : process.env.HEALTHPAL_E2E_DISPOSABLE === 'healthpal_context_test' ? ['**/personal-context.spec.ts', '**/conversation.spec.ts', '**/chat-actions.spec.ts', '**/questions.spec.ts', '**/reviews.spec.ts'] : '**/local-shell.spec.ts',
   use: { baseURL, browserName: 'chromium', headless: true, trace: 'retain-on-failure' },
 })

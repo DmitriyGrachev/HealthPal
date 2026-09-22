@@ -1,4 +1,4 @@
-export interface ContextReference { entryId: string; segmentId: string; claimId: number; entryVersion: number; sourceVersion: number; scope: 'NOW' | 'PERIOD'; fromDate: string | null; toDate: string | null }
+export interface ContextReference { entryId: string | null; segmentId: string | null; claimId: number | null; entryVersion: number; sourceVersion: number; scope: 'NOW' | 'PERIOD'; fromDate: string | null; toDate: string | null; kind?: 'JOURNAL_PERIOD'; fingerprint?: string; timeZone?: string }
 export interface ReferenceView { reference: ContextReference; label: string | null; value: string | null; state: 'CURRENT' | 'CHANGED' | 'FORGOTTEN' | 'UNAVAILABLE' }
 export interface Decision { id: number; questionId: number; actionKind: 'ACTION' | 'NO_CHANGE'; actionText: string; reason: string | null; decisionDate: string; timeZone: string; version: number; supersedesDecisionId: number | null; createdAt: string }
 export interface Question { id: number; title: string; problemStatement: string; status: string; version: number; createdAt: string; updatedAt: string; currentDecision: Decision | null }

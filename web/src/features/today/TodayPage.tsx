@@ -32,6 +32,6 @@ export function TodayPage() {
       </section><aside className="panel"><h2>Ближайшая договорённость</h2>{data.nextReview ? <ReviewCard key={data.nextReview.id} review={data.nextReview} onChanged={() => void refresh()} /> :
         <p className="muted">Будущих пересмотров пока нет. Время можно выбрать в карточке вопроса.</p>}</aside>
     </div> : null}
-    <div className="today-shortcuts"><Link to="/workouts">Тренировки</Link><Link to="/nutrition">Питание</Link><Link to="/chat">Перейти в диалог</Link><Link to="/me">Посмотреть «Обо мне»</Link><Link to="/questions">Все вопросы и решения</Link></div>
+    <div className="today-shortcuts"><Link to="/workouts">Тренировки</Link><Link to="/nutrition">Питание</Link><Link to="/overview">Обзор</Link><Link to="/chat">Перейти в диалог</Link><Link to="/me">Посмотреть «Обо мне»</Link><Link to="/questions">Все вопросы и решения</Link></div>
   </section>
 }

@@ -310,7 +310,7 @@ class UserDataLifecycleServiceIntegrationTest extends AbstractPostgresIntegratio
                 .filter(module -> module.moduleKey().equals("experiment"))
                 .findFirst()
                 .orElseThrow();
-        assertThat(experimentModule.schemaVersion()).isEqualTo(5);
+        assertThat(experimentModule.schemaVersion()).isEqualTo(6);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> exportedInvestigations = (List<Map<String, Object>>)
                 experimentModule.data().get("investigations");

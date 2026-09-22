@@ -4,10 +4,10 @@ import { dayInZone } from '../context/types'
 import { ReferencePicker } from './ContextReferences'
 import { useQuestionCommand, useQuestionDraft } from './useQuestionCommand'
 import type { ContextReference, Question, Receipt } from './types'
-export function DecisionEditor({ question, onSaved, onCancel }: { question: Question; onSaved: (receipt: Receipt) => void; onCancel: () => void }) {
+export function DecisionEditor({ question, initialReferences = [], onSaved, onCancel }: { question: Question; initialReferences?: ContextReference[]; onSaved: (receipt: Receipt) => void; onCancel: () => void }) {
   const { settings } = useSession(), zone = settings!.timeZone
   const scope = 'decision.' + question.id
-  const { draft, setDraft, clear } = useQuestionDraft(scope, { actionKind: 'ACTION', actionText: '', reason: '', decisionDate: dayInZone(zone), references: [] as ContextReference[],
+  const { draft, setDraft, clear } = useQuestionDraft(scope, { actionKind: 'ACTION', actionText: '', reason: '', decisionDate: dayInZone(zone), references: initialReferences,
     expectedQuestionVersion: question.version, expectedCurrentDecisionId: question.currentDecision?.id || null })
   const command = useQuestionCommand(scope)
   const [committed, setCommitted] = useState(false)

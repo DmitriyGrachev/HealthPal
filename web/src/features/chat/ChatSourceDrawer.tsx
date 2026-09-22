@@ -10,6 +10,7 @@ type Source = { kind: 'FACT'; fact: Fact; changed: boolean } | { kind: 'GOAL'; c
   | { kind: 'JOURNAL_DAY'; changed: boolean; data: { date: string; nutrition: { complete: boolean; meals: { id: string; draft: { title: string } }[] }; workouts: { entries: { key: string; origin: string; draft: { title: string } }[] } } }
   | { kind: 'FOOD_CATALOG'; changed: boolean; data: { foods: { id: string; spec: { name: string } }[] } }
   | { kind: 'JOURNAL_SCOPE'; changed: boolean; data: { fatSecretConnected: boolean } }
+  | { kind: 'JOURNAL_PERIOD'; changed: boolean; data: { fromDate: string; toDate: string; timeZone: string; fingerprint: string; summary: { nutrition: { meals: number; completeDays: number }; training: { sessions: number } } } }
 export function ChatSourceDrawer({ source: ref, onClose }: { source: ChatSourceRef; onClose: () => void }) {
   const [source, setSource] = useState<Source>(), [error, setError] = useState('')
   useEffect(() => { let live = true
@@ -32,6 +33,7 @@ export function ChatSourceDrawer({ source: ref, onClose }: { source: ChatSourceR
           <ul>{source.data.nutrition.meals.map(meal => <li key={meal.id}>{meal.draft.title}</li>)}{source.data.workouts.entries.map(entry => <li key={entry.key}>{entry.draft.title} · {entry.origin}</li>)}</ul>
           <p className="field-help">Отсутствие записи не означает, что еды или тренировки не было.</p><Link to={'/nutrition?date=' + source.data.date}>Открыть питание</Link><Link to={'/workouts?date=' + source.data.date}>Открыть тренировки</Link></> :
         source.kind === 'FOOD_CATALOG' ? <><h3>Собственные продукты</h3><p>Показано до 50 продуктов.</p><ul>{source.data.foods.map(food => <li key={food.id}>{food.spec.name}</li>)}</ul><Link to="/nutrition">Открыть каталог</Link></> :
+        source.kind === 'JOURNAL_PERIOD' ? <><h3>Обзор {source.data.fromDate} — {source.data.toDate}</h3><p>Еда: {source.data.summary.nutrition.meals} записей, полных дней: {source.data.summary.nutrition.completeDays}. Тренировок: {source.data.summary.training.sessions}.</p><Link to={'/overview?from=' + source.data.fromDate + '&to=' + source.data.toDate}>Открыть текущий обзор</Link></> :
         <><h3>Внешнее питание</h3><p>{source.data.fatSecretConnected ? 'FatSecret подключён.' : 'FatSecret не подключён.'} Внешний дневник доступен на экране питания.</p><Link to="/nutrition">Открыть питание</Link></>}
       <p className="field-help">Источник показывает сохранённые сведения. Связь между ними и предложением в ответе оценивает модель.</p>
     </div>}

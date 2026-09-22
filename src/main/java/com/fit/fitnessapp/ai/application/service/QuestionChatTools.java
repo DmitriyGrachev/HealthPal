@@ -18,7 +18,7 @@ public class QuestionChatTools implements ChatDomainTools {
     }
     public List<ChatToolDefinition> definitions(){
         var alias=ChatToolSchemas.string("Q alias from canonical context.");
-        var refs=Map.<String,Object>of("type","array","items",Map.of("type","string"),"maxItems",10,"description","Optional explicitly selected F aliases.");
+        var refs=Map.<String,Object>of("type","array","items",Map.of("type","string"),"maxItems",10,"description","Optional explicitly selected FACT or JOURNAL_PERIOD aliases from canonical.");
         var create=Map.<String,Object>of("title",ChatToolSchemas.string("Owner's question, max 160."),"problemStatement",ChatToolSchemas.string("What the owner wants to understand, max 4000."),"sourceAliases",refs);
         var edit=new LinkedHashMap<>(create);edit.put("sourceAlias",alias);
         return List.of(ChatToolSchemas.definition("question_create","Save an explicit question after preview.",create),
@@ -97,7 +97,11 @@ public class QuestionChatTools implements ChatDomainTools {
         var manifest=context.prepared().manifest();var result=new ArrayList<QuestionContextReference>();
         for(var alias:aliases){
             if(!alias.isString())throw new ChatException("MODEL_TOOL_INVALID");
-            var ref=manifest.sources().stream().filter(s->s.kind().equals("FACT") && s.alias().equals(alias.asString())).findFirst().orElseThrow(()->new ChatException("MODEL_TOOL_INVALID"));
+            var ref=manifest.sources().stream().filter(s->Set.of("FACT","JOURNAL_PERIOD").contains(s.kind()) && s.alias().equals(alias.asString())).findFirst().orElseThrow(()->new ChatException("MODEL_TOOL_INVALID"));
+            if(ref.kind().equals("JOURNAL_PERIOD")){
+                var item=JournalChatTools.canonical(context).stream().filter(i->i.path("alias").asString().equals(ref.alias())).findFirst().orElseThrow(()->new ChatException("CONTEXT_CHANGED"));
+                result.add(QuestionContextReference.journal(LocalDate.parse(item.path("fromDate").asString()),LocalDate.parse(item.path("toDate").asString()),item.path("timeZone").asString(),item.path("fingerprint").asString()));continue;
+            }
             Long version=context.versions().get("fact:"+ref.entryId());if(version==null)throw new ChatException("CONTEXT_CHANGED");
             result.add(new QuestionContextReference(ref.entryId(),ref.segmentId(),ref.id(),version,ref.sourceVersion(),manifest.scope(),manifest.fromDate(),manifest.toDate()));
         }

@@ -11,6 +11,7 @@ import { QuestionsPage } from '../features/questions/QuestionsPage'
 import { QuestionDetail } from '../features/questions/QuestionDetail'
 import { WorkoutsPage } from '../features/workouts/WorkoutsPage'
 import { NutritionPage } from '../features/nutrition/NutritionPage'
+import { OverviewPage } from '../features/overview/OverviewPage'
 
 export function App() {
   const { phase } = useSession()
@@ -34,6 +35,7 @@ export function App() {
       <Route path="/questions" element={<QuestionsPage />} /><Route path="/questions/:id" element={<QuestionDetail />} />
       <Route path="/workouts" element={<WorkoutsPage />} />
       <Route path="/nutrition" element={<NutritionPage />} />
+      <Route path="/overview" element={<OverviewPage />} />
       <Route path="*" element={<section className="page"><h1>Страница не найдена</h1><Link className="text-button" to="/today">Вернуться к моему дню</Link></section>} />
     </Routes></BootstrapGate></main>
     <footer>HealthPal · личное пространство</footer>
