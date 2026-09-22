@@ -10,7 +10,9 @@ import java.util.Set;
 
 @Component
 @ConditionalOnProperty(name = "fatsecret.enabled", havingValue = "false")
-public class DisabledFatSecretApiAdapter implements FatSecretApiPort {
+public class DisabledFatSecretApiAdapter implements FatSecretApiPort, com.fit.fitnessapp.nutrition.application.port.out.ExternalNutritionProvider {
+    public List<com.fit.fitnessapp.nutrition.ExternalNutrition.Entry> readDay(FatSecretToken token, java.time.LocalDate date) { throw disabled(); }
+    public List<com.fit.fitnessapp.nutrition.ExternalNutrition.MonthDay> readMonth(FatSecretToken token, java.time.YearMonth month) { throw disabled(); }
     public String getAuthUrl(Long userId) { throw disabled(); }
     public FatSecretAuthResult exchangeToken(String token, String verifier) { throw disabled(); }
     public NutritionDay fetchAndParseFoodEntries(FatSecretToken token, Long userId, long day) { throw disabled(); }

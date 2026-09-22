@@ -22,6 +22,15 @@
 .nutrition-preview table { width: 100%; text-align: left; border-collapse: collapse; }
 .nutrition-preview td, .nutrition-preview th { padding: 8px; border-bottom: 1px solid var(--line); }
 .nutrition-import input[type=file] { font-size: 14px; }
+.fatsecret-panel { margin-top: 28px; }
+.fatsecret-panel > summary { font-weight: 600; }
+.fatsecret-panel > .form-stack { margin-top: 18px; }
+.external-entry { padding: 14px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.external-entry p { color: var(--muted); margin-top: 6px; }
+.external-choices { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+.external-choices legend { font-size: 14px; padding: 0 4px; }
+.external-choices label { display: flex; flex-direction: row; align-items: start; gap: 10px; overflow-wrap: anywhere; }
+.external-choices input { width: 18px; height: 18px; min-height: 18px; padding: 0; flex-shrink: 0; margin-top: 3px; accent-color: var(--green); }
 @media (max-width: 600px) {
   .nutrition-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 20px; }
   .meal-card { padding: 20px; }

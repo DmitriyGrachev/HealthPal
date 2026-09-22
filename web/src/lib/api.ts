@@ -58,6 +58,15 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>(path, 'PATCH', body),
 }
 const messages: Record<string, string> = {
+  FATSECRET_DISABLED: 'Подключение FatSecret выключено в настройках локального запуска.',
+  FATSECRET_NOT_CONNECTED: 'Сначала подключи аккаунт FatSecret.',
+  FATSECRET_UNAVAILABLE: 'FatSecret сейчас не отвечает. Попробуй прочитать день позже.',
+  FATSECRET_RESPONSE_INVALID: 'Ответ FatSecret не удалось проверить. Итог не рассчитан; попробуй ещё раз.',
+  FATSECRET_AUTH_REQUIRED: 'FatSecret отклонил доступ. Отключи источник и пройди авторизацию заново.',
+  FATSECRET_AUTH_EXPIRED: 'Срок запроса на подключение истёк. Начни авторизацию заново в этой вкладке.',
+  FATSECRET_CONNECTION_CHANGED: 'Подключение FatSecret изменилось. Прочитай день заново.',
+  FATSECRET_SELECTION_CHANGED: 'Состав дня изменился. Прочитай его заново и проверь исключения.',
+  INVALID_SELECTION: 'Проверь выбранные источники и исключённые записи.',
   INVALID_NUTRITION: 'Проверь название, количество и единицы продуктов. Неизвестные числа оставь пустыми.',
   FUTURE_MEAL: 'Выбери сегодня или прошедший день для съеденной еды.',
   INVALID_IMPORT: 'Проверь строки CSV и исправь ошибки перед импортом.',

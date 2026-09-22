@@ -21,6 +21,12 @@ class LocalRuntimePolicyTest {
                         "fatsecret.token-encryption.key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
         runner.run(context -> assertThat(context).hasNotFailed());
         runner.withPropertyValues("app.ai.enabled=true").run(context -> assertThat(context).hasFailed());
+        runner.withPropertyValues("fatsecret.enabled=true", "fatsecret.consumer-key=test-key", "fatsecret.consumer-secret=test-secret",
+                        "fatsecret.callback-url=http://127.0.0.1:8080/web-api/nutrition/fatsecret/callback")
+                .run(context -> assertThat(context).hasNotFailed());
+        runner.withPropertyValues("fatsecret.enabled=true", "fatsecret.consumer-key=test-key", "fatsecret.consumer-secret=test-secret",
+                        "fatsecret.callback-url=https://example.invalid/callback")
+                .run(context -> assertThat(context).hasFailed());
         runner.withBean(ChatModel.class, () -> { throw new AssertionError("Provider must never be instantiated"); })
                 .run(context -> assertThat(context.getStartupFailure()).hasMessageContaining("external provider beans must be absent"));
     }

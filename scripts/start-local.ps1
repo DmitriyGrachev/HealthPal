@@ -49,8 +49,8 @@ $arguments = @('-jar', $resolvedJar, '--spring.profiles.active=local',
 if ($BackupManifest) { $arguments += '--app.local.backup-manifest=' + (Resolve-Path -LiteralPath $BackupManifest).ProviderPath }
 if ($AcknowledgeLegacyNutritionPurge) { $arguments += '--app.local.allow-legacy-nutrition-purge=true' }
 if ($RecoveryMode) {
-    $arguments += @('--app.chat.enabled=false', '--app.ai.allow-sensitive-external-egress=false', '--app.jobs.worker.enabled=false')
-    Write-Output 'Recovery mode: AI and background job processing are disabled for this run.'
+    $arguments += @('--app.chat.enabled=false', '--app.ai.allow-sensitive-external-egress=false', '--app.jobs.worker.enabled=false', '--fatsecret.enabled=false', '--fatsecret.config-check.enabled=false')
+    Write-Output 'Recovery mode: AI, FatSecret and background job processing are disabled for this run.'
 }
 $port = if ($config.ContainsKey('server.port')) { [int]$config['server.port'] } else {8080}
 Write-Output ('Starting HealthPal: http://127.0.0.1:' + $port + '/app/ (' + $action + ')')

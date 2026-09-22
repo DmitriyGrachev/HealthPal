@@ -7,6 +7,7 @@ import { usePersonalRefresh } from '../../lib/personalRefresh'
 import { FoodEditor } from './FoodEditor'
 import { MealEditor } from './MealEditor'
 import { NutritionImport } from './NutritionImport'
+import { FatSecretPanel } from './FatSecretPanel'
 import { useNutritionCommand } from './useNutritionCommand'
 import { emptyLine, format, numberSources, todayIn, unitNames, type Command, type Food, type Meal, type MealDraft, type NutritionDay, type Receipt } from './types'
 import '../../styles/nutrition.css'
@@ -64,6 +65,7 @@ function Journal({ zone }: { zone: string }) {
           {meal.origin === 'HEALTHPAL' ? <><button className="text-button" disabled={blocked || Boolean(loadError)} onClick={() => setEditor({ draft: meal.draft, meal })}>Изменить</button><button className="text-button danger" disabled={blocked} onClick={() => setDeleting({ meal })}>Удалить</button></> : <span className="field-help">Изменения — через обновление исходного CSV.</span>}</div>
       </article>)}</div>}
     </>}
+    <FatSecretPanel date={date} ownVersion={visible?.version} />
     <details className="panel nutrition-catalog"><summary>Мои продукты</summary><div className="form-stack"><p className="muted">Сохрани часто используемые продукты. В приём пищи копируется состав на момент записи.</p><label>Поиск своих продуктов<input type="search" maxLength={100} value={query} onChange={e => setQuery(e.target.value)} /></label>
       <button className="button" disabled={blocked} onClick={() => setFoodEditor({})}>Добавить продукт</button>
       {catalogError ? <p className="request-status error" role="alert">{catalogError}</p> : null}

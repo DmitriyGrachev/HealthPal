@@ -23,7 +23,7 @@ public class NutritionUserDataLifecycleParticipant implements UserDataLifecycleP
 
     @Override
     public int exportSchemaVersion() {
-        return 3;
+        return 4;
     }
 
     @Override
@@ -56,6 +56,7 @@ public class NutritionUserDataLifecycleParticipant implements UserDataLifecycleP
         values.put("journalDays", jdbc.queryForList("SELECT day_date,version,complete,present,content_hash,lifecycle_epoch,updated_at FROM nutrition_journal_day WHERE user_id=? ORDER BY day_date", userId));
         values.put("journalCommands", jdbc.queryForList("SELECT command_id,before_state::text AS before_state,receipt::text AS receipt,created_at FROM nutrition_journal_command WHERE user_id=? ORDER BY created_at,command_id", userId));
         values.put("journalImports", jdbc.queryForList("SELECT id,file_hash,version,active,identified,row_count,created_at FROM nutrition_journal_import WHERE user_id=? ORDER BY created_at,id", userId));
+        values.put("externalSelections", jdbc.queryForList("SELECT day_date,version,connection_epoch,selection::text AS selection FROM nutrition_external_selection WHERE user_id=? ORDER BY day_date", userId));
         return new UserDataExportFragment(key(), values);
     }
 
@@ -102,6 +103,8 @@ public class NutritionUserDataLifecycleParticipant implements UserDataLifecycleP
     @Override
     public void deleteData(Long userId) {
         jdbc.queryForObject("SELECT id FROM users WHERE id = ? FOR UPDATE", Long.class, userId);
+        jdbc.update("DELETE FROM nutrition_external_selection WHERE user_id=?",userId);
+        jdbc.update("DELETE FROM nutrition_connector_state WHERE user_id=?",userId);
         jdbc.update("DELETE FROM nutrition_journal_command WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM nutrition_journal_meal WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM nutrition_journal_food WHERE user_id = ?", userId);
@@ -117,6 +120,8 @@ public class NutritionUserDataLifecycleParticipant implements UserDataLifecycleP
 
     @Override
     public void disconnectExternalAccount(Long userId) {
+        jdbc.update("UPDATE nutrition_connector_state SET generation=? WHERE user_id=?",java.util.UUID.randomUUID(),userId);
+        jdbc.update("DELETE FROM nutrition_external_selection WHERE user_id=?",userId);
         jdbc.update("DELETE FROM nutrition_source_state WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM weight_history WHERE user_id = ? AND weight_source = 'FATSECRET'", userId);
         jdbc.update("DELETE FROM fatsecret_day WHERE user_id = ?", userId);

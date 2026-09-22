@@ -380,7 +380,7 @@ class UserDataLifecycleServiceIntegrationTest extends AbstractPostgresIntegratio
                 .filter(module -> module.moduleKey().equals("nutrition"))
                 .findFirst()
                 .orElseThrow();
-        assertThat(nutritionModule.schemaVersion()).isEqualTo(3);
+        assertThat(nutritionModule.schemaVersion()).isEqualTo(4);
         assertThat(nutritionModule.data())
                 .doesNotContainKeys("nutritionDays", "foodEntries", "nutritionSourceState");
         @SuppressWarnings("unchecked")

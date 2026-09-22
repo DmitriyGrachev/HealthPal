@@ -40,7 +40,7 @@ import java.util.Set;
 
 @Component
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "fatsecret.enabled", havingValue = "true", matchIfMissing = true)
-public class FatSecretApiAdapter implements FatSecretApiPort {
+public class FatSecretApiAdapter implements FatSecretApiPort, com.fit.fitnessapp.nutrition.application.port.out.ExternalNutritionProvider {
 
     private static final Logger log = LoggerFactory.getLogger(FatSecretApiAdapter.class);
 
@@ -83,11 +83,10 @@ public class FatSecretApiAdapter implements FatSecretApiPort {
     @Override
     public FatSecretAuthResult exchangeToken(String oauthToken, String oauthVerifier) {
         try {
-            FatSecretAuthState state = requestTokenCache.getIfPresent(oauthToken);
+            FatSecretAuthState state = requestTokenCache.asMap().remove(oauthToken);
             if (state == null) {
                 throw new IllegalArgumentException("FatSecret auth session expired or invalid");
             }
-            requestTokenCache.invalidate(oauthToken);
 
             OAuth10aService service = createService();
             OAuth1AccessToken accessToken = service.getAccessToken(state.getRequestToken(), oauthVerifier);
@@ -292,7 +291,30 @@ public class FatSecretApiAdapter implements FatSecretApiPort {
         return new ServiceBuilder(consumerKey)
                 .apiSecret(consumerSecret)
                 .callback(callbackUrl)
+                .httpClientConfig(new com.github.scribejava.core.httpclient.jdk.JDKHttpClientConfig()
+                        .withConnectTimeout(3000).withReadTimeout(8000).withFollowRedirects(false))
                 .build(FatSecretLegacyApi.instance());
+    }
+
+    @Override public List<com.fit.fitnessapp.nutrition.ExternalNutrition.Entry> readDay(FatSecretToken token, LocalDate date) {
+        return FatSecretLiveJson.day(liveBody(token, date, false), date);
+    }
+    @Override public List<com.fit.fitnessapp.nutrition.ExternalNutrition.MonthDay> readMonth(FatSecretToken token, java.time.YearMonth month) {
+        return FatSecretLiveJson.month(liveBody(token, month.atDay(1), true), month);
+    }
+    private String liveBody(FatSecretToken token, LocalDate date, boolean month) {
+        // The documented month URL currently names v1; the explicit method keeps the v2 contract.
+        OAuthRequest request = request(month ? Verb.POST : Verb.GET, month ? "https://platform.fatsecret.com/rest/server.api" : "https://platform.fatsecret.com/rest/food-entries/v2");
+        if (month) { request.addParameter("method", "food_entries.get_month.v2"); request.addParameter("date", Long.toString(date.toEpochDay())); request.addParameter("format", "json"); }
+        else { request.addQuerystringParameter("date", Long.toString(date.toEpochDay())); request.addQuerystringParameter("format", "json"); }
+        try (Response response = execute(token, request)) {
+            if (response.getCode() == 401 || response.getCode() == 403) throw new com.fit.fitnessapp.nutrition.domain.NutritionJournalFailure("FATSECRET_AUTH_REQUIRED");
+            if (!response.isSuccessful()) throw new com.fit.fitnessapp.nutrition.domain.NutritionJournalFailure("FATSECRET_UNAVAILABLE");
+            byte[] bytes = response.getStream().readNBytes(1_048_577);
+            if (bytes.length > 1_048_576) throw new com.fit.fitnessapp.nutrition.domain.NutritionJournalFailure("FATSECRET_RESPONSE_INVALID");
+            return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (com.fit.fitnessapp.nutrition.domain.NutritionJournalFailure ex) { throw ex; }
+        catch (Exception ex) { if (ex instanceof InterruptedException) Thread.currentThread().interrupt(); throw new com.fit.fitnessapp.nutrition.domain.NutritionJournalFailure("FATSECRET_UNAVAILABLE"); }
     }
 
     private OAuthRequest request(Verb verb, String url) {

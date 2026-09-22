@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @RestController
+@org.springframework.context.annotation.Profile("!local")
 @RequestMapping("/api/v1/nutrition")
 @RequiredArgsConstructor
 public class NutritionController {

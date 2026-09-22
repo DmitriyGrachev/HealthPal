@@ -21,6 +21,7 @@ import static com.fit.fitnessapp.nutrition.NutritionJournalNativeIntegrationTest
 class NutritionJournalWebIntegrationTest {
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) throws Exception { NativeJournalTestApplication.properties().forEach((k,v) -> registry.add(k, () -> v)); }
     @Autowired MockMvc mvc; @Autowired JdbcTemplate jdbc; @Autowired ObjectMapper json; @Autowired NutritionJournal journal;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean com.fit.fitnessapp.nutrition.application.service.LocalFatSecretService live;
     @Test void personalNutritionRequiresSessionCsrfAndOwnIdsAndRejectsUnknownSnapshotFields() throws Exception {
         reset();
         try {
@@ -31,6 +32,13 @@ class NutritionJournalWebIntegrationTest {
             mvc.perform(post("/web-api/auth/setup").session(session).header("X-CSRF-TOKEN", token).contentType("application/json")
                     .content(json.writeValueAsString(Map.of("mode", "CREATE", "username", "nutrition_owner", "password", "Example123!", "email", "nutrition@example.invalid", "timeZone", "UTC")))).andExpect(status().isCreated());
             token = json.readTree(mvc.perform(get("/web-api/auth/csrf").session(session)).andReturn().getResponse().getContentAsString()).path("token").asString();
+            org.mockito.Mockito.when(live.status(org.mockito.ArgumentMatchers.anyLong())).thenReturn(new ExternalNutrition.Status(false,false,null));
+            mvc.perform(get("/web-api/nutrition/fatsecret/status").session(session)).andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control","no-store")).andExpect(jsonPath("$.enabled").value(false));
+            mvc.perform(post("/web-api/nutrition/fatsecret/connect").session(session)).andExpect(status().isForbidden());
+            org.mockito.Mockito.when(live.day(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.any())).thenThrow(new com.fit.fitnessapp.nutrition.domain.NutritionJournalFailure("FATSECRET_NOT_CONNECTED"));
+            mvc.perform(get("/web-api/nutrition/fatsecret/day?date=2026-09-18").session(session)).andExpect(status().isConflict())
+                    .andExpect(header().string("Cache-Control","no-store")).andExpect(jsonPath("$.code").value("FATSECRET_NOT_CONNECTED"));
             var command = new NutritionJournal.Command(UUID.randomUUID(), NutritionJournal.Action.CREATE_MEAL, null, null, meal(LocalDate.of(2026,9,18), spec("65"), "150"), null, null, null, null);
             String valid = json.writeValueAsString(command);
             mvc.perform(post("/web-api/nutrition/commands").session(session).contentType("application/json").content(valid)).andExpect(status().isForbidden());

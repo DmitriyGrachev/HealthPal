@@ -39,7 +39,7 @@ public class LocalRuntimeConfiguration {
             throw new IllegalStateException("CONFIG_INVALID: local worker must be restricted to CHAT_TURN");
         for (String flag : List.of("app.ai.enabled", "app.ai.experiment-draft-enabled",
                 "app.memory.embeddings-enabled", "app.memory.knowledge-events-enabled", "telegram.bot.enabled",
-                "telegram.outbox.worker.enabled", "fatsecret.enabled", "fatsecret.config-check.enabled",
+                "telegram.outbox.worker.enabled", "fatsecret.config-check.enabled",
                 "app.reports.scheduling.enabled", "memory.cleanup.enabled",
                 "app.knowledge.consistency-refresh.enabled", "spring.modulith.events.republish-outstanding-events-on-restart",
                 "spring.modulith.events.jdbc.schema-initialization.enabled", "spring.ai.vectorstore.pgvector.initialize-schema")) {
@@ -47,6 +47,13 @@ public class LocalRuntimeConfiguration {
         }
         for (String cron : List.of("app.reports.weekly-cron", "app.reports.monthly-cron"))
             if (!"-".equals(env.getProperty(cron))) throw new IllegalStateException("CONFIG_INVALID: report schedules must be disabled");
+        if (env.getProperty("fatsecret.enabled", Boolean.class, false)) {
+            for (String property : List.of("fatsecret.consumer-key", "fatsecret.consumer-secret"))
+                if (env.getProperty(property, "").isBlank()) throw new IllegalStateException("CONFIG_MISSING: FatSecret OAuth 1.0 credentials required");
+            String expected = "http://127.0.0.1:" + env.getProperty("server.port", "8080") + "/web-api/nutrition/fatsecret/callback";
+            if (!expected.equals(env.getProperty("fatsecret.callback-url")))
+                throw new IllegalStateException("CONFIG_INVALID: FatSecret callback must use this local server's session endpoint");
+        }
         if (!"validate".equals(env.getProperty("spring.jpa.hibernate.ddl-auto"))
                 || !"true".equals(env.getProperty("spring.flyway.enabled"))
                 || !"never".equals(env.getProperty("spring.sql.init.mode")))
