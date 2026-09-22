@@ -233,6 +233,7 @@ class UserDataLifecycleServiceIntegrationTest extends AbstractPostgresIntegratio
                 .contains("ai_insights", "ai_usage_budget");
         assertThat(moduleCategories(v2, "nutrition"))
                 .containsExactlyInAnyOrder(
+                        "personal_nutrition_journal",
                         "nutrition_profile_and_manual_weight",
                         "fatsecret_encrypted_credentials",
                         "fatsecret_permitted_identifiers",
@@ -379,7 +380,7 @@ class UserDataLifecycleServiceIntegrationTest extends AbstractPostgresIntegratio
                 .filter(module -> module.moduleKey().equals("nutrition"))
                 .findFirst()
                 .orElseThrow();
-        assertThat(nutritionModule.schemaVersion()).isEqualTo(2);
+        assertThat(nutritionModule.schemaVersion()).isEqualTo(3);
         assertThat(nutritionModule.data())
                 .doesNotContainKeys("nutritionDays", "foodEntries", "nutritionSourceState");
         @SuppressWarnings("unchecked")

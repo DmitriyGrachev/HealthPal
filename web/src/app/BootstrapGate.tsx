@@ -5,7 +5,7 @@ import { RequestStatus } from '../components/RequestStatus'
 import { SetupPage } from '../features/auth/SetupPage'
 import { LoginPage } from '../features/auth/LoginPage'
 
-function isLocalPage(path: string) { return ['/today', '/chat', '/me', '/settings', '/questions', '/workouts'].includes(path) || /^\/questions\/\d+$/.test(path) }
+function isLocalPage(path: string) { return ['/today', '/chat', '/me', '/settings', '/questions', '/workouts', '/nutrition'].includes(path) || /^\/questions\/\d+$/.test(path) }
 
 export function BootstrapGate({ children }: { children: ReactNode }) {
   const state = useSession()

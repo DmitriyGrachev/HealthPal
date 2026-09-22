@@ -3,11 +3,14 @@ import { test, expect } from '@playwright/test'
 test('workout entry survives lost response and combines with repeatable Jefit import', async ({ page }, testInfo) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message))
   await page.goto('/app/today')
+  await expect(page.getByLabel('Имя пользователя')).toBeVisible()
   await page.getByLabel('Имя пользователя').fill('journal_owner')
   await page.getByLabel('Пароль', { exact: true }).fill('Example123!')
-  await page.getByLabel('Электронная почта').fill('journal@example.invalid')
-  await page.getByLabel('Часовой пояс').fill('UTC')
-  await page.getByRole('button', { name: 'Создать пространство' }).click()
+  if (await page.getByRole('button', { name: 'Создать пространство' }).isVisible()) {
+    await page.getByLabel('Электронная почта').fill('journal@example.invalid')
+    await page.getByLabel('Часовой пояс').fill('UTC')
+    await page.getByRole('button', { name: 'Создать пространство' }).click()
+  } else await page.getByRole('button', { name: 'Войти', exact: true }).click()
   await page.getByRole('link', { name: 'Тренировки', exact: true }).click()
   await page.getByLabel('День журнала').fill('2026-09-18')
   await page.getByRole('button', { name: 'Добавить тренировку', exact: true }).click()
